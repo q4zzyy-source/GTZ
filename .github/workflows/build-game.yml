@@ -1,0 +1,70 @@
+# Облачная сборка игры: Unity не нужен ни игрокам, ни разработчику.
+# Запуск: вкладка Actions -> "Build GTZ (Windows)" -> Run workflow, либо push тега v* (например v0.2).
+# Результат: GitHub Release с GTZ-Windows.zip (игра) и GTZ Launcher.exe — лаунчер скачивает игру отсюда.
+# Нужны секреты репозитория: UNITY_EMAIL, UNITY_PASSWORD, UNITY_LICENSE (см. README).
+name: Build GTZ (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Windows player
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: false
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Win64-${{ hashFiles('Packages/manifest.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: Library-Win64-
+
+      - name: Build with Unity (GameCI)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneWindows64
+          buildName: GTZ
+          buildMethod: GTZ.EditorTools.BuildScript.BuildCI
+          versioning: None
+
+      - name: Pack game
+        run: |
+          cd build/StandaloneWindows64
+          sudo rm -rf ./*_BurstDebugInformation_DoNotShip ./*_BackUpThisFolder_ButDontShipItWithYourGame
+          zip -r -q "$GITHUB_WORKSPACE/GTZ-Windows.zip" .
+          ls -la "$GITHUB_WORKSPACE/GTZ-Windows.zip"
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || format('Збірка {0}', github.run_number) }}
+          body: |
+            Гра «Житомир» (GTZ) для Windows.
+            Скачайте **GTZ Launcher.exe**, запустіть і натисніть «ГРАТИ» — лаунчер сам завантажить і оновить гру.
+            Unity встановлювати не потрібно.
+          files: |
+            GTZ-Windows.zip
+            GTZ Launcher.exe
+          make_latest: true

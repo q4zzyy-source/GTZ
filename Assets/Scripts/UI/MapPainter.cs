@@ -13,16 +13,17 @@ namespace GTZ
         static int S;
         static float half;
 
-        static readonly Color32 Ground = new Color32(30, 36, 32, 255);
-        static readonly Color32 Lawn = new Color32(38, 56, 40, 255);
-        static readonly Color32 Park = new Color32(42, 72, 46, 255);
-        static readonly Color32 Forest = new Color32(30, 60, 36, 255);
-        static readonly Color32 Water = new Color32(40, 92, 138, 255);
-        static readonly Color32 House = new Color32(70, 68, 72, 255);
-        static readonly Color32 Block = new Color32(84, 84, 92, 255);
-        static readonly Color32 Street = new Color32(196, 198, 204, 255);
-        static readonly Color32 Main = new Color32(255, 176, 72, 255);
-        static readonly Color32 Walk = new Color32(150, 140, 120, 255);
+        static readonly Color32 Ground = new Color32(27, 31, 35, 255);
+        static readonly Color32 Lawn = new Color32(33, 48, 40, 255);
+        static readonly Color32 Park = new Color32(36, 66, 48, 255);
+        static readonly Color32 Forest = new Color32(28, 54, 38, 255);
+        static readonly Color32 Water = new Color32(38, 86, 128, 255);
+        static readonly Color32 House = new Color32(52, 55, 61, 255);
+        static readonly Color32 Block = new Color32(62, 66, 74, 255);
+        static readonly Color32 Street = new Color32(122, 128, 138, 255);
+        static readonly Color32 Main = new Color32(236, 228, 210, 255);
+        static readonly Color32 Casing = new Color32(14, 16, 18, 255);
+        static readonly Color32 Walk = new Color32(104, 96, 84, 255);
 
         public static Texture2D Paint(CityGenerator city, int size, float worldHalf)
         {
@@ -55,6 +56,8 @@ namespace GTZ
             float minW = half / S * 1.2f; // не тоньше ~1 пикселя
             foreach (var s in city.Segs)
                 if (!s.Road.IsMain) Seg(s.A, s.B, Mathf.Max(s.HalfWidth * 0.8f, minW), s.Road.IsPedestrian ? Walk : Street);
+            foreach (var s in city.Segs)
+                if (s.Road.IsMain) Seg(s.A, s.B, Mathf.Max(s.HalfWidth, minW * 1.5f) + minW * 1.2f, Casing);
             foreach (var s in city.Segs)
                 if (s.Road.IsMain) Seg(s.A, s.B, Mathf.Max(s.HalfWidth, minW * 1.5f), Main);
 

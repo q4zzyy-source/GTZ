@@ -59,6 +59,7 @@ namespace GTZ
             bool inCar = vc != null;
 
             float mx = Input.GetAxis("Mouse X"), my = Input.GetAxis("Mouse Y");
+            if (GameUI.I != null && GameUI.I.MapOpen) { mx = 0f; my = 0f; } // мышь двигает карту, а не камеру
             if (Mathf.Abs(mx) + Mathf.Abs(my) > 0.01f) lastMouseTime = Time.time;
             yaw += mx * Sensitivity;
             pitch += (InvertY ? my : -my) * Sensitivity;

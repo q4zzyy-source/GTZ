@@ -31,7 +31,7 @@ namespace GTZ
             MiniCam.enabled = false;
 
             FullMapHalf = CityGenerator.WorldHalf;
-            FullMap = MapPainter.Paint(city, 2048, FullMapHalf);
+            FullMap = MapPainter.Paint(city, 3072, FullMapHalf);
         }
 
         void LateUpdate()

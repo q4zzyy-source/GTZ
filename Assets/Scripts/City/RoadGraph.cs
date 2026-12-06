@@ -208,7 +208,7 @@ namespace GTZ
         }
 
         /// <summary>A* по узлам. Возвращает список узлов от start до goal (или null).</summary>
-        public List<RoadNode> FindPath(RoadNode start, RoadNode goal)
+        public List<RoadNode> FindPath(RoadNode start, RoadNode goal, int maxIter = 4000)
         {
             if (start == null || goal == null) return null;
             if (start == goal) return new List<RoadNode> { start };
@@ -218,7 +218,7 @@ namespace GTZ
             var closed = new HashSet<RoadNode>();
             gScore[start] = 0f;
             int guard = 0;
-            while (open.Count > 0 && guard++ < 4000)
+            while (open.Count > 0 && guard++ < maxIter)
             {
                 RoadNode cur = open[0];
                 float bestF = float.MaxValue;

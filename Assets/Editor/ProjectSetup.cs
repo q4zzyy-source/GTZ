@@ -21,6 +21,7 @@ namespace GTZ.EditorTools
             {
                 if (!File.Exists(ScenePath)) CreateScene(true);
                 EnsureLegacyInput();
+                EnsureRuntimeShaders();
             };
         }
 
@@ -63,6 +64,55 @@ namespace GTZ.EditorTools
                 Debug.Log("[GTZ] Active Input Handling -> Input Manager (Old)");
             }
         }
+
+        /// <summary>
+        /// Материалы-шаблоны в Resources: без них Unity выкидывает шейдер Standard из сборки и всё рисуется розовым.
+        /// Плюс туман не вырезается из шейдеров (иначе в сборке не будет дымки).
+        /// </summary>
+        public static void EnsureRuntimeShaders()
+        {
+            const string dir = "Assets/Resources/GTZ";
+            Directory.CreateDirectory(dir);
+            var std = Shader.Find("Standard");
+            if (std != null)
+            {
+                MakeMat(dir + "/BaseStandard.mat", std, false, false);
+                MakeMat(dir + "/BaseEmissive.mat", std, true, false);
+                MakeMat(dir + "/BaseTextured.mat", std, false, true);
+                MakeMat(dir + "/BaseTexturedEmissive.mat", std, true, true);
+            }
+            var sky = Shader.Find("Skybox/Procedural");
+            if (sky != null && !File.Exists(dir + "/Sky.mat")) AssetDatabase.CreateAsset(new Material(sky), dir + "/Sky.mat");
+
+            var gs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+            if (gs != null && gs.Length > 0)
+            {
+                var so = new SerializedObject(gs[0]);
+                SetInt(so, "m_FogStripping", 1);
+                SetBool(so, "m_FogKeepLinear", true);
+                SetBool(so, "m_FogKeepExp", true);
+                SetBool(so, "m_FogKeepExp2", true);
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        static void MakeMat(string path, Shader sh, bool emissive, bool textured)
+        {
+            if (File.Exists(path)) return;
+            var m = new Material(sh);
+            if (emissive)
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", Color.white);
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            }
+            if (textured) m.mainTexture = Texture2D.whiteTexture;
+            AssetDatabase.CreateAsset(m, path);
+        }
+
+        static void SetInt(SerializedObject so, string name, int v) { var p = so.FindProperty(name); if (p != null) p.intValue = v; }
+        static void SetBool(SerializedObject so, string name, bool v) { var p = so.FindProperty(name); if (p != null) p.boolValue = v; }
 
         static void CreateScene(bool open)
         {

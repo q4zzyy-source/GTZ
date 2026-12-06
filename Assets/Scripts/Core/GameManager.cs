@@ -114,7 +114,8 @@ namespace GTZ
             RenderSettings.fogStartDistance = 180f;
             RenderSettings.fogEndDistance = 900f;
 
-            Material sky = RenderSettings.skybox != null ? new Material(RenderSettings.skybox) : null;
+            var skyRes = Resources.Load<Material>("GTZ/Sky");
+            Material sky = skyRes != null ? new Material(skyRes) : (RenderSettings.skybox != null ? new Material(RenderSettings.skybox) : null);
             if (sky == null)
             {
                 var sh = Shader.Find("Skybox/Procedural");
@@ -131,6 +132,7 @@ namespace GTZ
             }
 
             QualitySettings.shadowDistance = 220f;
+            QualitySettings.shadowCascades = 4;
             int q = PlayerPrefs.GetInt("gtz_quality", -1);
             if (q >= 0 && q < QualitySettings.names.Length) QualitySettings.SetQualityLevel(q, true);
         }
@@ -145,6 +147,7 @@ namespace GTZ
             Cam.fieldOfView = 60f;
             go.AddComponent<AudioListener>();
             Rig = go.AddComponent<CameraRig>();
+            go.AddComponent<PostFX>();
             go.transform.position = new Vector3(0, 150, -300);
         }
 

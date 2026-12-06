@@ -6,7 +6,7 @@ namespace GTZ
     /// <summary>Процедурные текстуры: окна, асфальт, плитка, иконки HUD. Никаких внешних ассетов.</summary>
     public static class Tex
     {
-        public static Texture2D White, Window, Road, RoadSmall, Paving, Sidewalk, Grass, Water, Sand;
+        public static Texture2D White, Window, Shop, Road, RoadSmall, Paving, Sidewalk, Grass, Water, Sand;
         public static Texture2D Star, Circle, Arrow, HGradient, VGradient;
         static bool inited;
 
@@ -15,7 +15,8 @@ namespace GTZ
             if (inited) return;
             inited = true;
             White = Make("white", 4, 4, (x, y) => Color.white, false, false);
-            Window = Make("window", 64, 64, WindowPx);
+            Window = Make("window", 128, 128, WindowPx);
+            Shop = Make("shop", 64, 64, ShopPx);
             Road = Make("road", 64, 256, (x, y) => RoadPx(x, y, true));
             RoadSmall = Make("roadSmall", 64, 256, (x, y) => RoadPx(x, y, false));
             Paving = Make("paving", 64, 64, PavingPx);
@@ -64,16 +65,46 @@ namespace GTZ
             return t;
         }
 
-        static Color WindowPx(int x, int y)
+        // 2x2 ячейки окна (4м x 3м каждая) с разным стеклом: тёмное, голубое отражение, шторы, свет.
+        static Color WindowPx(int px, int py)
         {
-            float n = 0.93f + Noise(x, y, 1) * 0.07f;
-            if (y < 3) return C(0.72f * n, 0.72f * n, 0.72f * n);
+            int cell = (px / 64) + (py / 64) * 2;
+            int x = px % 64, y = py % 64;
+            float n = 0.93f + Noise(px, py, 1) * 0.07f;
+            if (y < 3) return C(0.7f * n, 0.7f * n, 0.7f * n);           // межэтажный шов
+            if (y >= 13 && y < 16 && x >= 12 && x < 52) return C(0.62f, 0.62f, 0.6f); // подоконник
             bool inWin = x >= 14 && x < 50 && y >= 16 && y < 52;
-            if (!inWin) return C(n, n, n);
-            bool frame = x < 16 || x >= 48 || y < 18 || y >= 50 || (x >= 31 && x < 33);
-            if (frame) return C(0.9f, 0.9f, 0.88f);
-            float g = (y - 18) / 32f * 0.12f;
-            return C(0.2f + g, 0.27f + g, 0.36f + g);
+            if (!inWin)
+            {
+                float shade = (y >= 52 && y < 55 && x >= 14 && x < 50) ? 0.8f : 1f; // тень над окном
+                return C(n * shade, n * shade, n * shade);
+            }
+            bool frame = x < 16 || x >= 48 || y < 18 || y >= 50 || (x >= 31 && x < 33) || (y >= 40 && y < 42);
+            if (frame) return C(0.92f, 0.92f, 0.9f);
+            float g = (y - 18) / 32f;
+            switch (cell)
+            {
+                case 0: return C(0.1f + g * 0.12f, 0.13f + g * 0.14f, 0.18f + g * 0.16f);
+                case 1: return C(0.3f + g * 0.35f, 0.45f + g * 0.3f, 0.6f + g * 0.25f);
+                case 2:
+                    {
+                        bool curtain = x < 24 || x > 41;
+                        return curtain ? C(0.78f, 0.7f, 0.58f) : C(0.12f + g * 0.1f, 0.14f + g * 0.1f, 0.18f + g * 0.1f);
+                    }
+                default: return C(0.55f + g * 0.2f, 0.5f + g * 0.2f, 0.38f + g * 0.15f);
+            }
+        }
+
+        // Витрина первого этажа: вывеска сверху, большое стекло, цоколь.
+        static Color ShopPx(int x, int y)
+        {
+            float n = Noise(x, y, 12) * 0.05f;
+            if (y < 6) return C(0.32f + n, 0.31f + n, 0.3f + n);                 // цоколь
+            if (y >= 50) return y >= 52 && y < 62 && x > 4 && x < 60 ? C(0.85f, 0.25f + (x / 64f) * 0.3f, 0.12f) : C(0.15f, 0.15f, 0.16f); // вывеска
+            if (x < 3 || x >= 61 || y < 8 || y >= 48) return C(0.18f, 0.18f, 0.2f); // рама
+            if (x >= 30 && x < 34) return C(0.18f, 0.18f, 0.2f);
+            float g = (y - 8) / 40f;
+            return C(0.16f + g * 0.25f + n, 0.2f + g * 0.28f + n, 0.24f + g * 0.3f + n);
         }
 
         static Color RoadPx(int x, int y, bool edges)
@@ -151,6 +182,8 @@ namespace GTZ
             get
             {
                 if (template != null) return template;
+                var res = Resources.Load<Material>("GTZ/BaseStandard");
+                if (res != null) { template = new Material(res); return template; }
                 Shader sh = Shader.Find("Standard");
                 if (sh != null) template = new Material(sh);
                 else

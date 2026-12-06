@@ -12,9 +12,13 @@ namespace GTZ
         public static GameUI I;
         const float RefH = 1080f;
 
-        static readonly Color Pink = new Color(1f, 0.36f, 0.62f);
-        static readonly Color Teal = new Color(0.3f, 0.95f, 0.85f);
+        // Палитра: тёплый янтарь заката над Тетеревом + холодный голубой акцент, тёмное «стекло» панелей.
+        static readonly Color Pink = new Color(1f, 0.62f, 0.22f);   // основной акцент (янтарь)
+        static readonly Color Teal = new Color(0.4f, 0.86f, 1f);    // второй акцент (голубой)
         static readonly Color Dim = new Color(1f, 1f, 1f, 0.6f);
+        static readonly Color Panel = new Color(0.03f, 0.035f, 0.05f, 0.78f);
+        static readonly Color PanelLight = new Color(1f, 1f, 1f, 0.07f);
+        public const string Version = "v0.3";
 
         public bool MapOpen;
 
@@ -130,6 +134,7 @@ namespace GTZ
                     items.Add("ПОЛЕ ЗОРУ");
                     items.Add("ЯКІСТЬ ГРАФІКИ");
                     items.Add("ЛЮДИ І ТРАФІК");
+                    items.Add("ПОСТ-ОБРОБКА");
                     items.Add("НАЗАД");
                     break;
             }
@@ -189,6 +194,9 @@ namespace GTZ
                     if (TrafficManager.I != null) TrafficManager.I.ApplyDensity();
                     if (PedestrianManager.I != null) PedestrianManager.I.ApplyDensity();
                     break;
+                case 5:
+                    PostFX.SetEnabled(!PostFX.Enabled);
+                    break;
             }
             PlayerPrefs.Save();
         }
@@ -203,6 +211,7 @@ namespace GTZ
                 case 2: return Mathf.RoundToInt(rig.BaseFov) + "°";
                 case 3: return QualitySettings.names[QualitySettings.GetQualityLevel()];
                 case 4: return new[] { "МАЛО", "СЕРЕДНЬО", "БАГАТО" }[Mathf.Clamp(PlayerPrefs.GetInt("gtz_traffic", 1), 0, 2)];
+                case 5: return PostFX.Enabled ? "УВІМК." : "ВИМК.";
             }
             return "";
         }
@@ -213,21 +222,23 @@ namespace GTZ
         {
             if (stylesReady) return;
             stylesReady = true;
-            Font f = Compat.DefaultFont;
-            sTitle = Style(f, 132, FontStyle.BoldAndItalic, TextAnchor.UpperLeft);
-            sSub = Style(f, 30, FontStyle.Bold, TextAnchor.UpperLeft);
-            sItem = Style(f, 46, FontStyle.BoldAndItalic, TextAnchor.MiddleLeft);
-            sValue = Style(f, 40, FontStyle.Bold, TextAnchor.MiddleRight);
-            sSmall = Style(f, 22, FontStyle.Normal, TextAnchor.UpperLeft);
+            Font f = null;
+            try { f = Font.CreateDynamicFontFromOSFont(new[] { "Bahnschrift", "Segoe UI", "Arial" }, 32); } catch { f = null; }
+            if (f == null) f = Compat.DefaultFont;
+            sTitle = Style(f, 150, FontStyle.Bold, TextAnchor.UpperLeft);
+            sSub = Style(f, 26, FontStyle.Bold, TextAnchor.UpperLeft);
+            sItem = Style(f, 38, FontStyle.Bold, TextAnchor.MiddleLeft);
+            sValue = Style(f, 32, FontStyle.Bold, TextAnchor.MiddleRight);
+            sSmall = Style(f, 21, FontStyle.Normal, TextAnchor.UpperLeft);
             sSmall.wordWrap = true;
-            sMoney = Style(f, 50, FontStyle.Bold, TextAnchor.UpperRight);
-            sStreet = Style(f, 40, FontStyle.BoldAndItalic, TextAnchor.LowerRight);
-            sDistrict = Style(f, 26, FontStyle.Italic, TextAnchor.LowerRight);
-            sNotify = Style(f, 24, FontStyle.Normal, TextAnchor.UpperLeft);
+            sMoney = Style(f, 46, FontStyle.Bold, TextAnchor.MiddleRight);
+            sStreet = Style(f, 34, FontStyle.Bold, TextAnchor.LowerRight);
+            sDistrict = Style(f, 22, FontStyle.Normal, TextAnchor.LowerRight);
+            sNotify = Style(f, 22, FontStyle.Normal, TextAnchor.UpperLeft);
             sNotify.wordWrap = true;
-            sBig = Style(f, 110, FontStyle.BoldAndItalic, TextAnchor.MiddleCenter);
-            sCenter = Style(f, 28, FontStyle.Bold, TextAnchor.MiddleCenter);
-            sMapLabel = Style(f, 20, FontStyle.Bold, TextAnchor.MiddleCenter);
+            sBig = Style(f, 120, FontStyle.Bold, TextAnchor.MiddleCenter);
+            sCenter = Style(f, 26, FontStyle.Bold, TextAnchor.MiddleCenter);
+            sMapLabel = Style(f, 18, FontStyle.Bold, TextAnchor.MiddleCenter);
         }
 
         static GUIStyle Style(Font f, int size, FontStyle fs, TextAnchor a)
@@ -313,16 +324,31 @@ namespace GTZ
 
         void DrawLoading()
         {
-            GUI.DrawTexture(new Rect(0, 0, VW, RefH), Tex.VGradient);
-            float cx = VW * 0.5f;
-            Text(new Rect(cx - 600, 300, 1200, 160), "ЖИТОМИР", Center(sTitle), Color.white, 5f);
-            Text(new Rect(cx - 600, 450, 1200, 50), "ВУЛИЦІ ПОЛІССЯ", Center(sSub), Teal, 2f);
+            Box(new Rect(0, 0, VW, RefH), new Color(0.03f, 0.03f, 0.05f));
+            Img(new Rect(0, RefH * 0.45f, VW, RefH * 0.55f), Tex.VGradient, new Color(1f, 1f, 1f, 0.35f));
+            float x = 120;
+            Text(new Rect(x, RefH - 420, 1400, 170), "ЖИТОМИР", sTitle, Color.white, 0f);
+            Box(new Rect(x + 6, RefH - 250, 90, 6), Pink);
+            Text(new Rect(x + 112, RefH - 262, 900, 34), "ВУЛИЦІ ПОЛІССЯ", sSub, Pink, 0f);
             var city = CityGenerator.I;
             float p = city != null ? city.Progress : 0f;
-            Box(new Rect(cx - 400, 700, 800, 10), new Color(0, 0, 0, 0.5f));
-            Box(new Rect(cx - 400, 700, 800 * p, 10), Pink);
-            Text(new Rect(cx - 400, 720, 800, 40), "Завантаження: " + (city != null ? city.Status : "") + "  " + Mathf.RoundToInt(p * 100) + "%", Center(sSmall), Color.white, 1f);
-            Text(new Rect(cx - 500, 950, 1000, 60), Tips[tipIndex], Center(sSmall), Dim, 1f);
+            Box(new Rect(x, RefH - 150, VW - 2 * x, 4), new Color(1, 1, 1, 0.12f));
+            Box(new Rect(x, RefH - 150, (VW - 2 * x) * p, 4), Pink);
+            Text(new Rect(x, RefH - 136, 900, 34), (city != null ? city.Status : "").ToUpper(), sSub, Dim, 0f);
+            Text(new Rect(VW - x - 300, RefH - 136, 300, 34), Mathf.RoundToInt(p * 100) + "%", RightAligned(sSub), Color.white, 0f);
+            Text(new Rect(x, RefH - 90, VW - 2 * x, 40), Tips[tipIndex], sSmall, Dim, 0f);
+            Spinner(new Vector2(VW - x - 20, 100), 16f);
+        }
+
+        static void Spinner(Vector2 c, float r)
+        {
+            float t = Time.unscaledTime * 6f;
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI / 4f;
+                float alpha = Mathf.Repeat(i / 8f - t / (Mathf.PI * 2f), 1f);
+                Box(new Rect(c.x + Mathf.Cos(a) * r - 3, c.y + Mathf.Sin(a) * r - 3, 6, 6), new Color(1, 1, 1, 0.15f + alpha * 0.85f));
+            }
         }
 
         static GUIStyle Center(GUIStyle s)
@@ -335,43 +361,54 @@ namespace GTZ
         void DrawMenu(bool mainMenu)
         {
             BuildItems();
-            if (!mainMenu) Box(new Rect(0, 0, VW, RefH), new Color(0.05f, 0.02f, 0.1f, 0.55f));
-            Img(new Rect(0, 0, 900, RefH), Tex.HGradient, new Color(0.14f, 0.02f, 0.22f, 0.92f));
-            Img(new Rect(0, RefH - 6, VW, 6), Tex.White, Pink);
+            // Затемнение: сверху и снизу — чтобы картинка города оставалась видна в центре
+            Box(new Rect(0, 0, VW, RefH), new Color(0.02f, 0.02f, 0.04f, mainMenu ? 0.25f : 0.6f));
+            Img(new Rect(0, 0, 1100, RefH), Tex.HGradient, new Color(0.02f, 0.02f, 0.04f, 0.9f));
 
             float x = 120;
-            if (page == Page.Settings)
+            if (mainMenu)
             {
-                Text(new Rect(x, 150, 900, 100), "НАЛАШТУВАННЯ", sItem, Color.white, 3f);
-            }
-            else if (mainMenu)
-            {
-                Text(new Rect(x + 4, 110, 900, 40), "GTZ  ·  ЕТАП 2", sSub, Pink, 2f);
-                Text(new Rect(x + 6, 156, 1200, 160), "ЖИТОМИР", sTitle, Pink, 0f, 0.9f);
-                Text(new Rect(x, 150, 1200, 160), "ЖИТОМИР", sTitle, Color.white, 0f);
-                Text(new Rect(x + 6, 300, 900, 40), "В У Л И Ц І   П О Л І С С Я", sSub, Teal, 2f);
+                Text(new Rect(x, 110, 1400, 170), "ЖИТОМИР", sTitle, Color.white, 0f);
+                Box(new Rect(x + 6, 286, 90, 6), Pink);
+                Text(new Rect(x + 112, 274, 900, 34), "GTZ  ·  ВУЛИЦІ ПОЛІССЯ", sSub, Pink, 0f);
             }
             else
             {
-                Text(new Rect(x, 150, 900, 100), "ПАУЗА", sTitle, Color.white, 3f);
-                var p = GameManager.I.Player;
-                Text(new Rect(x + 6, 300, 900, 40), "Гаманець: ₴" + p.Money + "   ·   Час у грі: " + FormatTime(GameManager.I.PlayTimeSeconds), sSub, Teal, 2f);
+                Text(new Rect(x, 110, 1200, 170), page == Page.Settings ? "НАЛАШТУВАННЯ" : "ПАУЗА", Sized(sTitle, 110), Color.white, 0f);
+                Box(new Rect(x + 6, 250, 90, 6), Pink);
+            }
+            if (mainMenu && page == Page.Settings)
+                Text(new Rect(x + 112, 318, 900, 34), "НАЛАШТУВАННЯ", sSub, Dim, 0f);
+
+            // Карточки статистики в паузе
+            if (!mainMenu && page == Page.Pause)
+            {
+                var gm = GameManager.I;
+                var p = gm.Player;
+                StatCard(new Rect(x, 290, 230, 96), "ГАМАНЕЦЬ", "₴" + FormatMoney(p.Money), new Color(0.55f, 1f, 0.6f));
+                StatCard(new Rect(x + 246, 290, 230, 96), "ЧАС У ГРІ", FormatTime(gm.PlayTimeSeconds), Color.white);
+                int st = gm.Wanted != null ? gm.Wanted.Stars : 0;
+                StatCard(new Rect(x + 492, 290, 230, 96), "РОЗШУК", st > 0 ? st + " / 5" : "—", st > 0 ? Pink : Dim);
             }
 
-            float y = 440;
+            float y = 430;
+            float iw = page == Page.Settings ? 820 : 620;
             for (int i = 0; i < items.Count; i++)
             {
-                Rect r = new Rect(x, y + i * 74, 700, 64);
+                Rect r = new Rect(x, y + i * 66, iw, 56);
                 if (mouseMoved && Event.current.type == EventType.Repaint && r.Contains(Event.current.mousePosition)) sel = i;
                 bool s = i == sel;
                 if (s)
                 {
-                    Img(new Rect(x - 20, r.y + 4, 760, 56), Tex.HGradient, new Color(1f, 0.36f, 0.62f, 0.45f));
-                    Box(new Rect(x - 20, r.y + 4, 8, 56), Pink);
+                    Box(r, new Color(1f, 1f, 1f, 0.92f));
+                    Box(new Rect(r.x, r.y, 6, r.height), Pink);
                 }
-                Text(new Rect(r.x + (s ? 18 : 0), r.y, r.width, r.height), items[i], sItem, s ? Color.white : new Color(0.85f, 0.85f, 0.9f, 0.75f), 2f);
-                if (page == Page.Settings && i < 5)
-                    Text(new Rect(r.x, r.y, 720, r.height), "‹  " + SettingValue(i) + "  ›", sValue, s ? Teal : Dim, 2f);
+                else Box(r, PanelLight);
+                Color tc = s ? new Color(0.05f, 0.05f, 0.07f) : new Color(1f, 1f, 1f, 0.85f);
+                Text(new Rect(r.x + 24, r.y, 60, r.height), (i + 1).ToString("00"), Sized(sItem, 22), s ? Pink : new Color(1, 1, 1, 0.35f), 0f);
+                Text(new Rect(r.x + 74, r.y, r.width - 90, r.height), items[i], sItem, tc, 0f);
+                if (page == Page.Settings && i < 6)
+                    Text(new Rect(r.x, r.y, r.width - 24, r.height), "‹  " + SettingValue(i) + "  ›", sValue, s ? new Color(0.1f, 0.1f, 0.12f) : Teal, 0f);
                 if (GUI.Button(r, GUIContent.none, GUIStyle.none))
                 {
                     sel = i;
@@ -380,9 +417,56 @@ namespace GTZ
             }
 
             if (Event.current.type == EventType.Repaint) mouseMoved = false;
-            string hint = page == Page.Settings ? "↑↓ вибір     ←→ змінити     Esc назад" : "↑↓ вибір     Enter підтвердити" + (mainMenu ? "" : "     Esc продовжити");
-            Text(new Rect(x, RefH - 70, 1000, 40), hint, sSmall, Dim, 1f);
-            if (mainMenu) Text(new Rect(VW - 640, RefH - 70, 600, 40), "Стилізований Житомир · Unity", RightAligned(sSmall), Dim, 1f);
+            // Нижняя панель подсказок клавиш
+            Box(new Rect(0, RefH - 64, VW, 64), new Color(0, 0, 0, 0.55f));
+            float hx = x;
+            if (page == Page.Settings) { hx = KeyHint(hx, "↑↓", "Вибір"); hx = KeyHint(hx, "←→", "Змінити"); KeyHint(hx, "Esc", "Назад"); }
+            else { hx = KeyHint(hx, "↑↓", "Вибір"); hx = KeyHint(hx, "Enter", "Підтвердити"); if (!mainMenu) KeyHint(hx, "Esc", "Продовжити"); }
+            if (mainMenu)
+            {
+                Text(new Rect(VW - 640, RefH - 50, 600, 36), "GTZ " + Version + "  ·  Стилізований Житомир", RightAligned(sSmall), Dim, 0f);
+                // Карточка «новини міста»
+                Rect nc = new Rect(VW - 560, RefH - 330, 480, 230);
+                Box(nc, Panel);
+                Box(new Rect(nc.x, nc.y, nc.width, 4), Teal);
+                Text(new Rect(nc.x + 24, nc.y + 20, 440, 30), "НОВИНИ МІСТА", sSub, Teal, 0f);
+                Text(new Rect(nc.x + 24, nc.y + 62, 440, 160), Tips[tipIndex], sNotify, Color.white, 0f);
+            }
+        }
+
+        static float KeyHint(float x, string key, string label)
+        {
+            var ks = Sized(GameUI.I.sCenter, 18);
+            float kw = Mathf.Max(40f, ks.CalcSize(new GUIContent(key)).x + 20f);
+            Rect kr = new Rect(x, 1080 - 48, kw, 32);
+            Box(kr, new Color(1, 1, 1, 0.9f));
+            Text(kr, key, CenterMid(ks), new Color(0.05f, 0.05f, 0.07f), 0f);
+            var ls = GameUI.I.sSmall;
+            float lw = ls.CalcSize(new GUIContent(label)).x;
+            Text(new Rect(x + kw + 10, 1080 - 46, lw + 10, 32), label, ls, Color.white, 0f);
+            return x + kw + lw + 44f;
+        }
+
+        void StatCard(Rect r, string label, string value, Color vc)
+        {
+            Box(r, Panel);
+            Box(new Rect(r.x, r.y, 4, r.height), Pink);
+            Text(new Rect(r.x + 20, r.y + 12, r.width - 30, 26), label, Sized(sSub, 18), Dim, 0f);
+            Text(new Rect(r.x + 20, r.y + 40, r.width - 30, 48), value, Sized(sItem, 34), vc, 0f);
+        }
+
+        static readonly Dictionary<long, GUIStyle> sized = new Dictionary<long, GUIStyle>();
+        static GUIStyle Sized(GUIStyle s, int size)
+        {
+            long key = ((long)s.GetHashCode() << 8) ^ size;
+            GUIStyle c;
+            if (!sized.TryGetValue(key, out c)) { c = new GUIStyle(s); c.fontSize = size; sized[key] = c; }
+            return c;
+        }
+
+        static string FormatMoney(int m)
+        {
+            return m.ToString("N0", System.Globalization.CultureInfo.InvariantCulture).Replace(",", " ");
         }
 
         static GUIStyle RightAligned(GUIStyle s)
@@ -408,14 +492,20 @@ namespace GTZ
 
             DrawMinimap(gm, p);
 
-            // Здоровье
-            Rect hb = new Rect(40, RefH - 40 - 12, 360, 12);
-            Box(new Rect(hb.x - 3, hb.y - 3, hb.width + 6, hb.height + 6), new Color(0, 0, 0, 0.6f));
-            float hp = p.Health / p.MaxHealth;
-            Box(new Rect(hb.x, hb.y, hb.width * hp, hb.height), hp > 0.3f ? new Color(0.35f, 0.85f, 0.4f) : new Color(0.95f, 0.25f, 0.25f));
+            // Здоровье — полоса под миникартой
+            Rect hb = new Rect(40, RefH - 40 - 10, 360, 10);
+            Box(hb, new Color(0, 0, 0, 0.55f));
+            float hp = Mathf.Clamp01(p.Health / p.MaxHealth);
+            Color hc = hp > 0.3f ? new Color(0.36f, 0.86f, 0.46f) : (Mathf.Repeat(Time.unscaledTime, 0.6f) < 0.3f ? new Color(1f, 0.25f, 0.2f) : new Color(0.6f, 0.12f, 0.1f));
+            Box(new Rect(hb.x, hb.y, hb.width * hp, hb.height), hc);
 
-            // Деньги
-            Text(new Rect(VW - 440, 28, 400, 60), "₴" + p.Money.ToString("N0", System.Globalization.CultureInfo.InvariantCulture).Replace(",", " "), sMoney, new Color(0.55f, 1f, 0.6f), 3f);
+            // Деньги — правый верх, на тёмной подложке
+            string money = "₴" + FormatMoney(p.Money);
+            float mw = sMoney.CalcSize(new GUIContent(money)).x + 44;
+            Rect mr = new Rect(VW - 40 - mw, 36, mw, 62);
+            Box(mr, new Color(0, 0, 0, 0.45f));
+            Box(new Rect(mr.xMax - 4, mr.y, 4, mr.height), new Color(0.55f, 1f, 0.6f));
+            Text(new Rect(mr.x, mr.y, mr.width - 22, mr.height), money, sMoney, new Color(0.62f, 1f, 0.66f), 2f);
 
             // Звёзды розыска
             var ws = gm.Wanted;
@@ -424,35 +514,36 @@ namespace GTZ
             float blinkA = blink ? (Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.4f ? 1f : 0.35f) : 1f;
             for (int i = 0; i < 5; i++)
             {
-                Rect r = new Rect(VW - 40 - (5 - i) * 50, 94, 44, 44);
-                Img(new Rect(r.x + 2, r.y + 2, r.width, r.height), Tex.Star, new Color(0, 0, 0, 0.6f));
+                Rect r = new Rect(VW - 40 - (5 - i) * 46, 110, 40, 40);
+                Img(new Rect(r.x + 2, r.y + 2, r.width, r.height), Tex.Star, new Color(0, 0, 0, 0.55f));
                 bool on = i < stars;
-                Img(r, Tex.Star, on ? new Color(1f, 0.95f, 0.75f, blinkA) : new Color(1, 1, 1, 0.18f));
+                Img(r, Tex.Star, on ? new Color(1f, 0.82f, 0.35f, blinkA) : new Color(1, 1, 1, 0.16f));
             }
 
-            // Улица / район
+            // Улица / район — правый низ, с акцентной чертой
             var city = gm.City;
             if (city != null)
             {
                 Vector3 pos = gm.FocusPoint;
                 string street = city.StreetNameAt(pos);
                 string district = city.DistrictAt(pos);
-                Text(new Rect(VW - 940, RefH - 120, 900, 54), street, sStreet, Color.white, 3f);
-                Text(new Rect(VW - 940, RefH - 66, 900, 34), district, sDistrict, Teal, 2f);
+                Text(new Rect(VW - 960, RefH - 112, 900, 48), street, sStreet, Color.white, 2f);
+                Text(new Rect(VW - 960, RefH - 64, 900, 30), district.ToUpper(), sDistrict, Pink, 1.5f);
+                Box(new Rect(VW - 52, RefH - 108, 4, 72), Pink);
             }
 
-            // Машина
+            // Машина — спидометр-дуга
             var vc = p.CurrentVehicle;
             if (vc != null)
             {
-                int kmh = Mathf.RoundToInt(vc.Speed * 3.6f);
-                Text(new Rect(VW - 440, RefH - 230, 400, 70), kmh + " км/год", sMoney, Color.white, 3f);
-                Text(new Rect(VW - 640, RefH - 168, 600, 34), vc.ModelName + (vc.IsPolice ? "   [E] сирена" : ""), sDistrict, Dim, 2f);
-                if (vc.Health < 300f) Text(new Rect(VW - 640, RefH - 290, 600, 34), "Авто пошкоджене!", sDistrict, new Color(1f, 0.5f, 0.3f), 2f);
+                DrawSpeedo(new Vector2(VW - 150, RefH - 300), vc);
+                Text(new Rect(VW - 700, RefH - 168, 640, 30), vc.ModelName + (vc.IsPolice ? "   ·   [E] сирена" : ""), sDistrict, Dim, 1.5f);
+                if (vc.Health < 300f) Text(new Rect(VW - 700, RefH - 470, 640, 30), "АВТО ПОШКОДЖЕНЕ", sDistrict, new Color(1f, 0.5f, 0.3f), 1.5f);
             }
             else if (p.NearbyVehicle != null && gm.State == GameState.Playing)
             {
-                Text(new Rect(VW * 0.5f - 400, RefH - 190, 800, 40), (p.NearbyVehicle.Driver == DriverType.AI ? "[F]  Викинути водія з  «" : "[F]  Сісти в  «") + p.NearbyVehicle.ModelName + "»", sCenter, Color.white, 2f);
+                string act = (p.NearbyVehicle.Driver == DriverType.AI ? "Викинути водія  ·  " : "Сісти  ·  ") + p.NearbyVehicle.ModelName;
+                Prompt(new Vector2(VW * 0.5f, RefH - 170), "F", act);
             }
             if (p.InWater && vc == null) Text(new Rect(VW * 0.5f - 400, RefH - 240, 800, 40), "Ви у Тетереві — пливіть до берега", sCenter, new Color(0.6f, 0.85f, 1f), 2f);
 
@@ -468,12 +559,50 @@ namespace GTZ
             DrawHelpAndNotify();
         }
 
+        void DrawSpeedo(Vector2 c, VehicleController vc)
+        {
+            float kmh = vc.Speed * 3.6f;
+            float maxK = Mathf.Max(60f, vc.MaxSpeed * 3.6f);
+            float k = Mathf.Clamp01(kmh / maxK);
+            const int segs = 30;
+            float r = 96f;
+            Img(new Rect(c.x - r - 22, c.y - r - 22, (r + 22) * 2, (r + 22) * 2), Tex.Circle, new Color(0, 0, 0, 0.45f));
+            for (int i = 0; i < segs; i++)
+            {
+                float t = i / (float)(segs - 1);
+                float ang = Mathf.Lerp(135f, 405f, t);
+                float rad = ang * Mathf.Deg2Rad;
+                Vector2 pnt = c + new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * r;
+                bool on = t <= k;
+                Color col = on ? (t > 0.8f ? new Color(1f, 0.3f, 0.2f) : Pink) : new Color(1, 1, 1, 0.15f);
+                RotatedImg(new Rect(pnt.x - 3, pnt.y - 9, 6, 18), Tex.White, col, ang + 90f);
+            }
+            Text(new Rect(c.x - 100, c.y - 46, 200, 70), Mathf.RoundToInt(kmh).ToString(), CenterMid(Sized(sMoney, 58)), Color.white, 0f);
+            Text(new Rect(c.x - 100, c.y + 20, 200, 28), "КМ/ГОД", CenterMid(sDistrict), Dim, 0f);
+            // полоса состояния авто
+            float hpc = Mathf.Clamp01(vc.Health / 1000f);
+            Box(new Rect(c.x - 50, c.y + 56, 100, 5), new Color(1, 1, 1, 0.15f));
+            Box(new Rect(c.x - 50, c.y + 56, 100 * hpc, 5), hpc > 0.3f ? Teal : new Color(1f, 0.35f, 0.25f));
+        }
+
+        void Prompt(Vector2 c, string key, string label)
+        {
+            float lw = sCenter.CalcSize(new GUIContent(label)).x;
+            float w = 44 + 16 + lw + 28;
+            Rect r = new Rect(c.x - w * 0.5f, c.y - 24, w, 48);
+            Box(r, Panel);
+            Rect kr = new Rect(r.x + 8, r.y + 8, 36, 32);
+            Box(kr, Color.white);
+            Text(kr, key, CenterMid(sCenter), new Color(0.05f, 0.05f, 0.07f), 0f);
+            Text(new Rect(kr.xMax + 16, r.y, lw + 10, r.height), label, CenterMid(sCenter), Color.white, 0f);
+        }
+
         void DrawMinimap(GameManager gm, PlayerController p)
         {
             var mm = gm.Minimap;
             if (mm == null || mm.MiniRT == null) return;
-            Rect r = new Rect(40, RefH - 40 - 24 - 230, 360, 230);
-            Box(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), new Color(0, 0, 0, 0.65f));
+            Rect r = new Rect(40, RefH - 40 - 20 - 230, 360, 230);
+            Box(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), new Color(0, 0, 0, 0.6f));
             GUI.DrawTexture(r, mm.MiniRT, ScaleMode.ScaleAndCrop);
 
             // Полиция
@@ -528,8 +657,8 @@ namespace GTZ
                     "M — карта     Esc — пауза     H — підказки\n" +
                     "F1 — +1 зірка (тест)     F2 — зняти розшук";
                 Rect hr = new Rect(40, y, 560, 160);
-                Box(hr, new Color(0, 0, 0, 0.6f));
-                Box(new Rect(hr.x, hr.y, 6, hr.height), Teal);
+                Box(hr, Panel);
+                Box(new Rect(hr.x, hr.y, 4, hr.height), Teal);
                 Text(new Rect(hr.x + 22, hr.y + 14, hr.width - 34, hr.height - 20), help, sNotify, Color.white, 0f);
                 y += 176;
             }
@@ -540,8 +669,8 @@ namespace GTZ
                 float a = Mathf.Clamp01((5f - age) / 0.6f);
                 float h = sNotify.CalcHeight(new GUIContent(notifyText), 500) + 32;
                 Rect nr = new Rect(40, y, 560, h);
-                Box(nr, new Color(0, 0, 0, 0.65f * a));
-                Box(new Rect(nr.x, nr.y, 6, nr.height), new Color(Pink.r, Pink.g, Pink.b, a));
+                Box(nr, new Color(Panel.r, Panel.g, Panel.b, Panel.a * a));
+                Box(new Rect(nr.x, nr.y, 4, nr.height), new Color(Pink.r, Pink.g, Pink.b, a));
                 Text(new Rect(nr.x + 22, nr.y + 16, 500, h - 20), notifyText, sNotify, Color.white, 0f, a);
             }
         }
@@ -553,6 +682,8 @@ namespace GTZ
             float a = Mathf.Clamp01(age / 0.5f);
             Box(new Rect(0, 0, VW, RefH), new Color(0, 0, 0, 0.45f * a));
             Box(new Rect(0, RefH * 0.5f - 90, VW, 180), new Color(0, 0, 0, 0.55f * a));
+            Box(new Rect(0, RefH * 0.5f - 90, VW, 3), new Color(bigColor.r, bigColor.g, bigColor.b, a));
+            Box(new Rect(0, RefH * 0.5f + 87, VW, 3), new Color(bigColor.r, bigColor.g, bigColor.b, a));
             Text(new Rect(0, RefH * 0.5f - 90, VW, 180), bigText, sBig, bigColor, 4f, a);
         }
 

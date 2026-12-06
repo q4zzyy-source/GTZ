@@ -39,6 +39,7 @@ namespace GTZ.EditorTools
         {
             ProjectSetup.EnsureScene();
             ProjectSetup.EnsureLegacyInput();
+            ProjectSetup.EnsureRuntimeShaders();
             string dir = Path.GetDirectoryName(outputPath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 

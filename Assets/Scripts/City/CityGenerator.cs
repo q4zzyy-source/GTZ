@@ -44,8 +44,8 @@ namespace GTZ
         Vector2[] river;
         float riverHalf;
 
-        Material[] oldMats, panelMats, towerMats, houseMats, leafMats, roofHouseMats;
-        Material roofMat, trunkMat, pineMat;
+        Material[] oldMats, panelMats, towerMats, houseMats, leafMats, roofHouseMats, awningMats;
+        Material roofMat, trunkMat, pineMat, shopMat, corniceMat, balconyMat;
 
         float R() { return (float)rng.NextDouble(); }
         float R(float a, float b) { return a + (b - a) * (float)rng.NextDouble(); }
@@ -100,6 +100,10 @@ namespace GTZ
             roofMat = Mats.Get(new Color(0.3f, 0.3f, 0.32f));
             trunkMat = Mats.Get(new Color(0.36f, 0.26f, 0.18f));
             pineMat = Mats.Get(new Color(0.13f, 0.3f, 0.17f));
+            shopMat = Mats.Get(Color.white, 0.55f, 0.1f, Tex.Shop);
+            corniceMat = Mats.Get(new Color(0.82f, 0.8f, 0.76f), 0.15f);
+            balconyMat = Mats.Get(new Color(0.68f, 0.67f, 0.64f), 0.1f);
+            awningMats = new[] { Mats.Get(new Color(0.65f, 0.12f, 0.12f), 0.2f), Mats.Get(new Color(0.12f, 0.35f, 0.25f), 0.2f), Mats.Get(new Color(0.15f, 0.2f, 0.45f), 0.2f) };
         }
 
         static Material[] MakeWallMats(Color[] cols)
@@ -712,14 +716,48 @@ namespace GTZ
                 case 2: wall = towerMats[rng.Next(towerMats.Length)]; break;
                 default: wall = houseMats[rng.Next(houseMats.Length)]; break;
             }
-            Builder(p, wall).BoxWalls(bp, rot, size, new Vector2(4f, kind == 0 ? 3.4f : 3f));
+            float floorH = kind == 0 ? 3.4f : 3f;
+            Builder(p, wall).BoxWalls(bp, rot, size, new Vector2(8f, floorH * 2f), rng.Next(2) * 4f / 8f);
+            // Витрины: старый центр и дома у магистралей
+            bool shops = kind != 3 && (kind == 0 || (seg.Road != null && seg.Road.kind == "main") || R() < 0.25f);
+            if (shops)
+            {
+                float sh = floorH + 0.2f;
+                Builder(p, shopMat).BoxWalls(bp, rot, new Vector3(dpt + 0.25f, sh, w + 0.25f), new Vector2(4f, sh));
+                // козырёк над витринами со стороны улицы и наоборот
+                var awn = awningMats[rng.Next(awningMats.Length)];
+                for (int sd = -1; sd <= 1; sd += 2)
+                    Builder(p, awn).Box(bp + rot * new Vector3(sd * (dpt * 0.5f + 0.75f), sh - 0.05f, 0), rot, new Vector3(1.3f, 0.12f, w * 0.9f));
+            }
             if (kind == 3)
                 Builder(p, roofHouseMats[rng.Next(roofHouseMats.Length)]).GableRoof(bp, rot, size, R(2f, 3.2f));
             else
             {
                 Builder(p, roofMat).BoxTop(bp, rot, size, 4f);
+                // карниз / парапет
+                float ch = kind == 0 ? 0.9f : 0.6f, ov = kind == 0 ? 0.6f : 0.3f;
+                var cor = Builder(p, corniceMat);
+                cor.BoxWalls(bp + Vector3.up * (h - 0.15f), rot, new Vector3(dpt + ov, ch, w + ov), new Vector2(4f, ch));
+                cor.BoxTop(bp + Vector3.up * (h - 0.15f), rot, new Vector3(dpt + ov, ch, w + ov), 4f);
+                if (kind == 0)
+                    cor.BoxWalls(bp + Vector3.up * (floorH + 0.25f), rot, new Vector3(dpt + 0.3f, 0.25f, w + 0.3f), new Vector2(4f, 0.25f));
                 if (kind != 0 && R() < 0.5f) // будка ліфта на даху
-                    Builder(p, roofMat).Box(bp + Vector3.up * h, rot, new Vector3(3, 2.5f, 4));
+                    Builder(p, roofMat).Box(bp + Vector3.up * (h + ch - 0.15f), rot, new Vector3(3, 2.5f, 4));
+                // балконы на панельках (длинные фасады ±X)
+                if (kind == 1)
+                {
+                    var bal = Builder(p, balconyMat);
+                    int floors = Mathf.RoundToInt(h / 3f);
+                    int cols = Mathf.FloorToInt(w / 4f);
+                    float z0 = -(cols - 1) * 2f;
+                    for (int c = 0; c < cols; c++)
+                    {
+                        if ((c + rng.Next(2)) % 2 != 0) continue;
+                        for (int f = 1; f < floors; f++)
+                            for (int sd = -1; sd <= 1; sd += 2)
+                                bal.Box(bp + rot * new Vector3(sd * (dpt * 0.5f + 0.55f), f * 3f - 0.05f, z0 + c * 4f), rot, new Vector3(1.1f, 1.05f, 3.2f));
+                    }
+                }
             }
             AddCollider(bp + Vector3.up * h * 0.5f, rot, size);
         }

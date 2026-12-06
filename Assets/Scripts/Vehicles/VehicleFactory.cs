@@ -4,7 +4,7 @@ namespace GTZ
 {
     public enum VehicleType { Sedan, Hatchback, Suv, Minibus, Police }
 
-    /// <summary>Собирает машины из примитивов. Позже сюда можно подставить настоящие модели.</summary>
+    /// <summary>Собирает машины: кузов из вытянутых профилей (CarMeshes), фары, колёса, мигалки.</summary>
     public static class VehicleFactory
     {
         static readonly Color[] CivilColors = {
@@ -32,8 +32,8 @@ namespace GTZ
             var vc = go.AddComponent<VehicleController>();
             Color paint = CivilColors[rng.Next(CivilColors.Length)];
 
-            // габариты: ширина, высота кузова, длина, высота кабины, длина кабины, смещение кабины
-            float w = 1.85f, bodyH = 0.65f, len = 4.4f, cabH = 0.55f, cabL = 2.2f, cabZ = -0.2f;
+            // габариты: ширина и длина (форма кузова — в CarMeshes)
+            float w = 1.85f, len = 4.4f;
             float mass = 1250f;
             switch (type)
             {
@@ -41,18 +41,18 @@ namespace GTZ
                     vc.ModelName = SedanNames[rng.Next(SedanNames.Length)];
                     break;
                 case VehicleType.Hatchback:
-                    len = 3.9f; cabL = 2.1f; cabZ = -0.35f; mass = 1050f;
+                    len = 3.9f; mass = 1050f;
                     vc.ModelName = HatchNames[rng.Next(HatchNames.Length)];
                     vc.MaxSpeed = 38f; vc.TurnRate = 2.1f;
                     break;
                 case VehicleType.Suv:
-                    w = 1.95f; bodyH = 0.85f; len = 4.6f; cabH = 0.7f; cabL = 2.6f; cabZ = -0.3f; mass = 1700f;
+                    w = 1.95f; len = 4.6f; mass = 1700f;
                     vc.ModelName = SuvNames[rng.Next(SuvNames.Length)];
                     vc.MaxSpeed = 40f; vc.Acceleration = 10f; vc.Grip = 6.5f;
                     vc.SuspensionRest = 0.55f;
                     break;
                 case VehicleType.Minibus:
-                    w = 2.05f; bodyH = 1.2f; len = 5.6f; cabH = 0.9f; cabL = 4.6f; cabZ = -0.4f; mass = 2600f;
+                    w = 2.05f; len = 5.6f; mass = 2600f;
                     paint = new Color(0.98f, 0.82f, 0.1f);
                     vc.ModelName = "Маршрутка «Богдан»";
                     vc.MaxSpeed = 30f; vc.Acceleration = 7f; vc.TurnRate = 1.4f; vc.Grip = 6f;
@@ -70,55 +70,60 @@ namespace GTZ
             vc.Damper = mass * 2.6f;
             rb.centerOfMass = new Vector3(0, -0.35f, 0);
 
-            var paintMat = Mats.Get(paint, 0.65f, 0.3f);
-            var glassMat = Mats.Get(new Color(0.12f, 0.16f, 0.22f), 0.9f, 0.2f);
-            var darkMat = Mats.Get(new Color(0.08f, 0.08f, 0.08f), 0.2f);
-            var headMat = Mats.Get(new Color(1f, 0.97f, 0.85f), 0.8f, 0f, null, 1.2f);
-            var tailMat = Mats.Get(new Color(0.5f, 0.05f, 0.05f), 0.5f);
+            var paintMat = Mats.Get(paint, 0.78f, 0.35f);
+            var glassMat = Mats.Get(new Color(0.06f, 0.08f, 0.11f), 0.95f, 0.4f);
+            var darkMat = Mats.Get(new Color(0.06f, 0.06f, 0.065f), 0.25f);
+            var headMat = Mats.Get(new Color(1f, 0.97f, 0.88f), 0.9f, 0f, null, 1.6f);
+            var tailMat = Mats.Get(new Color(0.55f, 0.04f, 0.04f), 0.7f);
 
             Transform t = go.transform;
             float bodyY = -0.05f;
-            Compat.Prim(PrimitiveType.Cube, t, new Vector3(0, bodyY, 0), new Vector3(w, bodyH, len), paintMat);
-            float cabY = bodyY + bodyH * 0.5f + cabH * 0.5f;
-            Compat.Prim(PrimitiveType.Cube, t, new Vector3(0, cabY, cabZ), new Vector3(w * 0.9f, cabH, cabL), glassMat);
-            Compat.Prim(PrimitiveType.Cube, t, new Vector3(0, cabY + cabH * 0.5f + 0.03f, cabZ), new Vector3(w * 0.88f, 0.06f, cabL * 0.95f), paintMat);
-            Compat.Prim(PrimitiveType.Cube, t, new Vector3(0, bodyY - bodyH * 0.35f, len * 0.5f + 0.02f), new Vector3(w * 1.01f, 0.18f, 0.12f), darkMat);
-            Compat.Prim(PrimitiveType.Cube, t, new Vector3(0, bodyY - bodyH * 0.35f, -len * 0.5f - 0.02f), new Vector3(w * 1.01f, 0.18f, 0.12f), darkMat);
+            var set = CarMeshes.Get(type, w, len);
+            MeshPart(t, "Body", set.Body, paintMat, bodyY);
+            MeshPart(t, "Glass", set.Glass, glassMat, bodyY);
+            MeshPart(t, "Trim", set.Trim, darkMat, bodyY);
+            float roofTop = bodyY + set.Roof;
+            float headY = bodyY + set.HeadY, tailY = bodyY + set.TailY;
             for (int s = -1; s <= 1; s += 2)
             {
-                Compat.Prim(PrimitiveType.Cube, t, new Vector3(s * w * 0.35f, bodyY + bodyH * 0.2f, len * 0.5f + 0.01f), new Vector3(0.35f, 0.14f, 0.05f), headMat);
+                Compat.Prim(PrimitiveType.Cube, t, new Vector3(s * w * 0.34f, headY, len * 0.5f + 0.01f), new Vector3(0.42f, 0.12f, 0.04f), headMat);
+                // зеркала
+                Compat.Prim(PrimitiveType.Cube, t, new Vector3(s * (w * 0.5f + 0.08f), bodyY + set.StripeY + 0.3f, len * 0.18f), new Vector3(0.14f, 0.1f, 0.06f), paintMat);
             }
+            // решётка радиатора
+            Compat.Prim(PrimitiveType.Cube, t, new Vector3(0, headY, len * 0.5f + 0.012f), new Vector3(w * 0.32f, 0.11f, 0.03f), darkMat);
             vc.BrakeLights = new Renderer[2];
             for (int s = -1, i = 0; s <= 1; s += 2, i++)
             {
-                vc.BrakeLights[i] = Compat.Prim(PrimitiveType.Cube, t, new Vector3(s * w * 0.38f, bodyY + bodyH * 0.2f, -len * 0.5f - 0.01f), new Vector3(0.3f, 0.14f, 0.05f), tailMat).GetComponent<Renderer>();
+                vc.BrakeLights[i] = Compat.Prim(PrimitiveType.Cube, t, new Vector3(s * w * 0.36f, tailY, -len * 0.5f - 0.01f), new Vector3(0.38f, 0.12f, 0.04f), tailMat).GetComponent<Renderer>();
             }
 
             if (type == VehicleType.Police)
             {
-                var blue = Mats.Get(new Color(0.05f, 0.25f, 0.75f), 0.6f, 0.2f);
+                var blue = Mats.Get(new Color(0.05f, 0.25f, 0.75f), 0.7f, 0.2f);
                 for (int s = -1; s <= 1; s += 2)
-                    Compat.Prim(PrimitiveType.Cube, t, new Vector3(s * (w * 0.5f + 0.005f), bodyY, 0), new Vector3(0.02f, bodyH * 0.35f, len * 0.9f), blue);
-                float barY = cabY + cabH * 0.5f + 0.12f;
-                vc.SirenRed = Compat.Prim(PrimitiveType.Cube, t, new Vector3(-0.3f, barY, cabZ), new Vector3(0.55f, 0.14f, 0.25f),
+                    Compat.Prim(PrimitiveType.Cube, t, new Vector3(s * (w * 0.5f + 0.006f), bodyY + set.StripeY, 0), new Vector3(0.02f, 0.16f, len * 0.86f), blue);
+                float barY = roofTop + 0.07f, barZ = set.RoofZ;
+                Compat.Prim(PrimitiveType.Cube, t, new Vector3(0, barY - 0.04f, barZ), new Vector3(1.2f, 0.06f, 0.28f), darkMat);
+                vc.SirenRed = Compat.Prim(PrimitiveType.Cube, t, new Vector3(-0.3f, barY, barZ), new Vector3(0.55f, 0.12f, 0.25f),
                     Mats.Get(new Color(1f, 0.1f, 0.1f), 0.6f, 0f, null, 3f)).GetComponent<Renderer>();
-                vc.SirenBlue = Compat.Prim(PrimitiveType.Cube, t, new Vector3(0.3f, barY, cabZ), new Vector3(0.55f, 0.14f, 0.25f),
+                vc.SirenBlue = Compat.Prim(PrimitiveType.Cube, t, new Vector3(0.3f, barY, barZ), new Vector3(0.55f, 0.12f, 0.25f),
                     Mats.Get(new Color(0.1f, 0.3f, 1f), 0.6f, 0f, null, 3f)).GetComponent<Renderer>();
                 var lgo = new GameObject("SirenLight");
                 lgo.transform.SetParent(t, false);
-                lgo.transform.localPosition = new Vector3(0, barY + 0.5f, cabZ);
+                lgo.transform.localPosition = new Vector3(0, barY + 0.5f, barZ);
                 var light = lgo.AddComponent<Light>();
                 light.type = LightType.Point;
                 light.range = 14f;
                 light.intensity = 3f;
                 light.enabled = false;
                 vc.SirenLight = light;
-                Compat.Label(t, "ПОЛІЦІЯ", new Vector3(0, bodyY + 0.05f, -len * 0.5f - 0.04f), 0.18f, new Color(0.05f, 0.25f, 0.75f), false)
+                Compat.Label(t, "ПОЛІЦІЯ", new Vector3(0, tailY + 0.13f, -len * 0.5f - 0.03f), 0.16f, new Color(0.05f, 0.25f, 0.75f), false)
                     .transform.localRotation = Quaternion.Euler(0, 180, 0);
             }
             else if (type == VehicleType.Minibus)
             {
-                Compat.Label(t, "№ 2", new Vector3(0, cabY + 0.2f, len * 0.5f - 0.3f + 0.05f), 0.25f, Color.black, false)
+                Compat.Label(t, "№ 2", new Vector3(0, roofTop - 0.25f, len * 0.5f - 0.2f), 0.25f, new Color(1f, 0.6f, 0.1f), false)
                     .transform.localRotation = Quaternion.Euler(0, 180, 0);
             }
 
@@ -146,12 +151,21 @@ namespace GTZ
             }
 
             var col = go.AddComponent<BoxCollider>();
-            float totalH = bodyH + cabH;
-            col.center = new Vector3(0, bodyY - bodyH * 0.5f + totalH * 0.5f + 0.05f, 0);
-            col.size = new Vector3(w, totalH - 0.1f, len);
+            float colBottom = bodyY + set.Bottom + 0.05f;
+            col.center = new Vector3(0, (colBottom + roofTop) * 0.5f, 0);
+            col.size = new Vector3(w, roofTop - colBottom, len);
 
             Compat.SetLayerRecursive(go, Compat.IgnoreRaycastLayer);
             return vc;
+        }
+
+        static void MeshPart(Transform parent, string name, Mesh mesh, Material mat, float y)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0, y, 0);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
         }
 
         public static VehicleType RandomCivilType(System.Random rng)

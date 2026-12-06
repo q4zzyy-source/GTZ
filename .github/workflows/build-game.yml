@@ -47,6 +47,8 @@ jobs:
           buildName: GTZ
           buildMethod: GTZ.EditorTools.BuildScript.BuildCI
           versioning: None
+          # Образ задан явно: у GameCI для 6000.3.x есть только теги с суффиксом -4
+          customImage: unityci/editor:ubuntu-6000.3.30f1-windows-mono-4
 
       - name: Pack game
         run: |

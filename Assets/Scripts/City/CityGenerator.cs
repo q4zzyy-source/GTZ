@@ -24,7 +24,7 @@ namespace GTZ
     /// Строит стилизованный Житомир из zhytomyr_map.json: улицы, Тетерев, парки, памятные места,
     /// жилые кварталы (центр — старая застройка, средний пояс — панельки, окраины — частный сектор).
     /// </summary>
-    public class CityGenerator : MonoBehaviour
+    public partial class CityGenerator : MonoBehaviour
     {
         public static CityGenerator I;
 
@@ -34,7 +34,7 @@ namespace GTZ
         public float Progress;
         public string Status = "";
         public Vector3 SpawnPoint, PoliceStationPoint, HospitalPoint;
-        public const float WorldHalf = 1200f;
+        public static float WorldHalf = 1200f;
 
         System.Random rng;
         Transform root, colRoot, propRoot, chunkRoot;
@@ -68,6 +68,25 @@ namespace GTZ
             foreach (var l in Map.landmarks) blocked.Add(Expand(l.Rect, 6f));
             foreach (var p in Map.parks) blocked.Add(p.Rect);
             CreateMaterials();
+
+            if (Map.osm)
+            {
+                WorldHalf = Map.half + 80f;
+                Step("Карта OpenStreetMap", 0.01f); yield return null;
+                InitGrid();
+                Step("Земля", 0.04f); BuildGround(); yield return null;
+                Step("Вулиці", 0.08f); BuildRoadData(); StampRoadFlags(); BuildRoads(); yield return null;
+                Step("Річка Тетерів", 0.16f); BuildWaterOsm(); yield return null;
+                Step("Парки і ліси", 0.22f); BuildAreasOsm(); yield return null;
+                Step("Пам'ятні місця", 0.34f); BuildLandmarks(); yield return null;
+                Step("Будинки", 0.4f); yield return StartCoroutine(BuildBuildingsOsm());
+                Step("Дерева", 0.86f); BuildStreetTrees(); yield return null;
+                Step("Таблички вулиць", 0.9f); BuildSignsOsm(); yield return null;
+                Step("Оптимізація", 0.95f); FlushChunks(); yield return null;
+                ComputePoints();
+                Step("Готово", 1f);
+                yield break;
+            }
 
             Step("Земля", 0.02f); BuildGround(); yield return null;
             Step("Вулиці", 0.08f); BuildRoadData(); BuildRoads(); yield return null;
@@ -134,6 +153,7 @@ namespace GTZ
 
         public float RiverDist(Vector2 p)
         {
+            if (waterDist != null) return WaterDistAt(p);
             float best = float.MaxValue;
             for (int i = 0; i < river.Length - 1; i++)
                 best = Mathf.Min(best, Compat.DistPointSeg(p, river[i], river[i + 1]));
@@ -197,6 +217,11 @@ namespace GTZ
 
         public bool IsInWater(Vector3 pos)
         {
+            if (waterDist != null)
+            {
+                Vector2 q = pos.XZ();
+                return WaterDistAt(q) < 0.5f && !HasFlag(q, FlagRoad); // дорога над водой — мост
+            }
             if (river == null) return false;
             Vector2 p = pos.XZ();
             if (RiverDist(p) > riverHalf - 3f) return false;
@@ -254,6 +279,7 @@ namespace GTZ
             foreach (var road in Map.roads)
                 for (int i = 0; i < road.PointCount - 1; i++)
                     Segs.Add(new RoadSeg { A = road.P(i), B = road.P(i + 1), HalfWidth = road.width * 0.5f, Road = road });
+            if (Map.osm) return; // на реальной карте все улицы уже есть
 
             // Сітка другорядних вулиць між головними магістралями.
             float sp = Map.gridSpacing;
@@ -781,6 +807,7 @@ namespace GTZ
                         if (RiverDist(p) < riverHalf + 6f) continue;
                         if (InBlocked(p, 0f)) continue;
                         if (NearestEdge(p) < 1.5f) continue;
+                        if (Occupied(p)) continue;
                         AddTree(p, false);
                     }
                 }
@@ -852,7 +879,7 @@ namespace GTZ
                 for (float t = 6f; t < len - 6f; t += 14f)
                 {
                     Vector2 p = s.A + dir * t;
-                    if (RiverDist(p) < riverHalf + 4f || InBlocked(p, 0f)) continue;
+                    if (RiverDist(p) < riverHalf + 4f || InBlocked(p, 0f) || Occupied(p)) continue;
                     RoadPoints.Add(new RoadPoint { Pos = p.X0Z(0), Dir = dir.X0Z(), HalfWidth = s.HalfWidth, Road = s.Road });
                 }
             }

@@ -90,6 +90,15 @@ namespace GTZ
                 // зеркала
                 Compat.Prim(PrimitiveType.Cube, t, new Vector3(s * (w * 0.5f + 0.08f), bodyY + set.StripeY + 0.3f, len * 0.18f), new Vector3(0.14f, 0.1f, 0.06f), paintMat);
             }
+            // номерные знаки (код Житомирщины — AM)
+            var plateMat = Mats.Get(new Color(0.95f, 0.95f, 0.93f), 0.4f);
+            string plate = "AM " + rng.Next(1000, 9999) + " " + (char)('A' + rng.Next(26)) + (char)('A' + rng.Next(26));
+            float plateY = Mathf.Min(headY, tailY) - 0.14f;
+            Compat.Prim(PrimitiveType.Cube, t, new Vector3(0, plateY, len * 0.5f + 0.03f), new Vector3(0.52f, 0.12f, 0.02f), plateMat);
+            Compat.Label(t, plate, new Vector3(0, plateY, len * 0.5f + 0.045f), 0.08f, new Color(0.05f, 0.05f, 0.08f), false)
+                .transform.localRotation = Quaternion.Euler(0, 180, 0);
+            Compat.Prim(PrimitiveType.Cube, t, new Vector3(0, plateY, -len * 0.5f - 0.03f), new Vector3(0.52f, 0.12f, 0.02f), plateMat);
+            Compat.Label(t, plate, new Vector3(0, plateY, -len * 0.5f - 0.045f), 0.08f, new Color(0.05f, 0.05f, 0.08f), false);
             // решётка радиатора
             Compat.Prim(PrimitiveType.Cube, t, new Vector3(0, headY, len * 0.5f + 0.012f), new Vector3(w * 0.32f, 0.11f, 0.03f), darkMat);
             vc.BrakeLights = new Renderer[2];
@@ -118,8 +127,12 @@ namespace GTZ
                 light.intensity = 3f;
                 light.enabled = false;
                 vc.SirenLight = light;
-                Compat.Label(t, "ПОЛІЦІЯ", new Vector3(0, tailY + 0.13f, -len * 0.5f - 0.03f), 0.16f, new Color(0.05f, 0.25f, 0.75f), false)
-                    .transform.localRotation = Quaternion.Euler(0, 180, 0);
+                // текст TextMesh читается со стороны -Z — сзади машины поворот не нужен
+                Compat.Label(t, "ПОЛІЦІЯ", new Vector3(0, tailY + 0.13f, -len * 0.5f - 0.03f), 0.16f, new Color(0.05f, 0.25f, 0.75f), false);
+                // надпись на дверях
+                for (int sd = -1; sd <= 1; sd += 2)
+                    Compat.Label(t, "ПОЛІЦІЯ", new Vector3(sd * (w * 0.5f + 0.02f), bodyY + set.StripeY + 0.17f, 0), 0.17f, new Color(0.05f, 0.25f, 0.75f), false)
+                        .transform.localRotation = Quaternion.Euler(0, sd * -90f, 0);
             }
             else if (type == VehicleType.Minibus)
             {
@@ -133,7 +146,8 @@ namespace GTZ
             vc.WheelPivots = new Transform[4];
             vc.WheelSpinners = new Transform[4];
             var tyre = Mats.Get(new Color(0.07f, 0.07f, 0.07f), 0.1f);
-            var rim = Mats.Get(new Color(0.7f, 0.7f, 0.72f), 0.7f, 0.8f);
+            var rim = Mats.Get(new Color(0.78f, 0.78f, 0.8f), 0.8f, 0.85f);
+            var rimDark = Mats.Get(new Color(0.18f, 0.18f, 0.2f), 0.5f, 0.6f);
             for (int i = 0; i < 4; i++)
             {
                 var pivot = new GameObject("Wheel" + i).transform;
@@ -142,10 +156,22 @@ namespace GTZ
                 var spinner = new GameObject("Spin").transform;
                 spinner.SetParent(pivot, false);
                 float d = vc.WheelRadius * 2f;
-                var tyreGo = Compat.Prim(PrimitiveType.Cylinder, spinner, Vector3.zero, new Vector3(d, 0.13f, d), tyre);
+                float side = i % 2 == 0 ? -1f : 1f;
+                var tyreGo = Compat.Prim(PrimitiveType.Cylinder, spinner, Vector3.zero, new Vector3(d, 0.11f, d), tyre);
                 tyreGo.transform.localRotation = Quaternion.Euler(0, 0, 90);
-                var rimGo = Compat.Prim(PrimitiveType.Cylinder, spinner, new Vector3((i % 2 == 0 ? -1 : 1) * 0.02f, 0, 0), new Vector3(d * 0.6f, 0.135f, d * 0.6f), rim);
+                // боковина шины чуть уже — скруглённый профиль
+                var wall = Compat.Prim(PrimitiveType.Cylinder, spinner, Vector3.zero, new Vector3(d * 0.94f, 0.125f, d * 0.94f), tyre);
+                wall.transform.localRotation = Quaternion.Euler(0, 0, 90);
+                // диск: обод, спицы, колпачок
+                var rimGo = Compat.Prim(PrimitiveType.Cylinder, spinner, new Vector3(side * 0.03f, 0, 0), new Vector3(d * 0.66f, 0.07f, d * 0.66f), rimDark);
                 rimGo.transform.localRotation = Quaternion.Euler(0, 0, 90);
+                for (int k = 0; k < 3; k++)
+                {
+                    var spoke = Compat.Prim(PrimitiveType.Cube, spinner, new Vector3(side * 0.066f, 0, 0), new Vector3(0.02f, d * 0.62f, 0.07f), rim);
+                    spoke.transform.localRotation = Quaternion.Euler(k * 60f, 0, 0);
+                }
+                var hub = Compat.Prim(PrimitiveType.Cylinder, spinner, new Vector3(side * 0.07f, 0, 0), new Vector3(0.12f, 0.012f, 0.12f), rim);
+                hub.transform.localRotation = Quaternion.Euler(0, 0, 90);
                 vc.WheelPivots[i] = pivot;
                 vc.WheelSpinners[i] = spinner;
             }

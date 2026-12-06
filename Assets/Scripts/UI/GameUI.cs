@@ -18,7 +18,7 @@ namespace GTZ
         static readonly Color Dim = new Color(1f, 1f, 1f, 0.6f);
         static readonly Color Panel = new Color(0.03f, 0.035f, 0.05f, 0.78f);
         static readonly Color PanelLight = new Color(1f, 1f, 1f, 0.07f);
-        public const string Version = "v0.3";
+        public const string Version = "v0.4";
 
         public bool MapOpen;
 
@@ -424,7 +424,7 @@ namespace GTZ
             else { hx = KeyHint(hx, "↑↓", "Вибір"); hx = KeyHint(hx, "Enter", "Підтвердити"); if (!mainMenu) KeyHint(hx, "Esc", "Продовжити"); }
             if (mainMenu)
             {
-                Text(new Rect(VW - 640, RefH - 50, 600, 36), "GTZ " + Version + "  ·  Стилізований Житомир", RightAligned(sSmall), Dim, 0f);
+                Text(new Rect(VW - 940, RefH - 50, 900, 36), "GTZ " + Version + "  ·  Житомир  ·  Дані карти © OpenStreetMap contributors", RightAligned(sSmall), Dim, 0f);
                 // Карточка «новини міста»
                 Rect nc = new Rect(VW - 560, RefH - 330, 480, 230);
                 Box(nc, Panel);
@@ -603,7 +603,7 @@ namespace GTZ
             if (mm == null || mm.MiniRT == null) return;
             Rect r = new Rect(40, RefH - 40 - 20 - 230, 360, 230);
             Box(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), new Color(0, 0, 0, 0.6f));
-            GUI.DrawTexture(r, mm.MiniRT, ScaleMode.ScaleAndCrop);
+            GUI.DrawTexture(r, mm.MiniRT, ScaleMode.ScaleAndCrop, false);
 
             // Полиция
             var ws = gm.Wanted;
@@ -689,46 +689,65 @@ namespace GTZ
 
         // ------------------------------------------------------------ Map
 
+        float mapZoom = 1f;
+
         void DrawMap()
         {
             var gm = GameManager.I;
             var mm = gm.Minimap;
-            if (mm == null || mm.FullMapRT == null) return;
-            Box(new Rect(0, 0, VW, RefH), new Color(0.05f, 0.03f, 0.08f, 0.92f));
+            if (mm == null || mm.FullMap == null) return;
+            Box(new Rect(0, 0, VW, RefH), new Color(0.02f, 0.02f, 0.04f, 0.94f));
             float size = RefH - 120;
             Rect r = new Rect(VW * 0.5f - size * 0.5f, 60, size, size);
-            Box(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), Pink);
-            GUI.DrawTexture(r, mm.FullMapRT);
+            Box(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), new Color(1, 1, 1, 0.25f));
 
+            // Масштаб: колесо мыши или +/-
+            var ev = Event.current;
+            if (ev.type == EventType.ScrollWheel) { mapZoom = Mathf.Clamp(mapZoom * (ev.delta.y < 0 ? 1.5f : 1f / 1.5f), 1f, 6f); ev.Use(); }
+            if (ev.type == EventType.KeyDown && (ev.keyCode == KeyCode.Equals || ev.keyCode == KeyCode.KeypadPlus)) mapZoom = Mathf.Min(6f, mapZoom * 1.5f);
+            if (ev.type == EventType.KeyDown && (ev.keyCode == KeyCode.Minus || ev.keyCode == KeyCode.KeypadMinus)) mapZoom = Mathf.Max(1f, mapZoom / 1.5f);
+
+            float vs = 1f / mapZoom;
+            Vector2 pc = mm.WorldToFullMap(gm.FocusPoint);
+            float left = Mathf.Clamp(pc.x - vs * 0.5f, 0f, 1f - vs), top = Mathf.Clamp(pc.y - vs * 0.5f, 0f, 1f - vs);
+            GUI.DrawTextureWithTexCoords(r, mm.FullMap, new Rect(left, 1f - top - vs, vs, vs), false);
+
+            GUI.BeginGroup(r);
+            System.Func<Vector3, Vector2> toLocal = w =>
+            {
+                Vector2 m = mm.WorldToFullMap(w);
+                return new Vector2((m.x - left) / vs * size, (m.y - top) / vs * size);
+            };
             var map = gm.City.Map;
+            var dStyle = Sized(sMapLabel, mapZoom >= 2f ? 18 : 14);
             foreach (var d in map.districts)
             {
-                Vector2 v = mm.WorldToFullMap(new Vector3(d.x, 0, d.z));
-                Text(new Rect(r.x + v.x * size - 120, r.y + v.y * size - 15, 240, 30), d.name.ToUpper(), sMapLabel, new Color(1f, 1f, 1f, 0.85f), 2f);
+                Vector2 v = toLocal(new Vector3(d.x, 0, d.z));
+                Text(new Rect(v.x - 120, v.y - 15, 240, 30), d.name.ToUpper(), dStyle, new Color(1f, 1f, 1f, 0.55f), 1.5f);
             }
             foreach (var l in map.landmarks)
             {
                 if (l.type == "plaza") continue;
-                Vector2 v = mm.WorldToFullMap(new Vector3(l.x, 0, l.z));
-                float px = r.x + v.x * size, py = r.y + v.y * size;
-                Img(new Rect(px - 6, py - 6, 12, 12), Tex.Circle, Pink);
-                Text(new Rect(px - 150, py + 4, 300, 24), l.name, sMapLabel, new Color(1f, 0.85f, 0.9f), 1.5f);
+                Vector2 v = toLocal(new Vector3(l.x, 0, l.z));
+                Img(new Rect(v.x - 7, v.y - 7, 14, 14), Tex.Circle, Pink);
+                Text(new Rect(v.x - 150, v.y + 6, 300, 24), l.name, sMapLabel, new Color(1f, 0.9f, 0.75f), 1.5f);
             }
-
-            var p = gm.Player;
-            Vector2 pv = mm.WorldToFullMap(gm.FocusPoint);
-            RotatedImg(new Rect(r.x + pv.x * size - 14, r.y + pv.y * size - 14, 28, 28), Tex.Arrow, Teal, p.Yaw);
-
             var ws = gm.Wanted;
             if (ws != null)
                 foreach (var u in ws.Units)
                 {
                     if (u == null) continue;
-                    Vector2 v = mm.WorldToFullMap(u.transform.position);
-                    Img(new Rect(r.x + v.x * size - 5, r.y + v.y * size - 5, 10, 10), Tex.Circle, new Color(0.3f, 0.5f, 1f));
+                    Vector2 v = toLocal(u.transform.position);
+                    Img(new Rect(v.x - 6, v.y - 6, 12, 12), Tex.Circle, new Color(0.3f, 0.5f, 1f));
                 }
+            var p = gm.Player;
+            Vector2 pv = toLocal(gm.FocusPoint);
+            Img(new Rect(pv.x - 18, pv.y - 18, 36, 36), Tex.Circle, new Color(0, 0, 0, 0.5f));
+            RotatedImg(new Rect(pv.x - 14, pv.y - 14, 28, 28), Tex.Arrow, Teal, p.Yaw);
+            GUI.EndGroup();
 
-            Text(new Rect(r.x, r.yMax + 8, size, 40), "КАРТА ЖИТОМИРА   ·   M / Esc — закрити", CenterMid(sSmall), Dim, 1f);
+            string attr = string.IsNullOrEmpty(map.attribution) ? "" : "   ·   Дані карти © OpenStreetMap contributors";
+            Text(new Rect(r.x - 200, r.yMax + 12, size + 400, 40), "КАРТА ЖИТОМИРА   ·   колесо миші / +− — масштаб   ·   M / Esc — закрити" + attr, CenterMid(sSmall), Dim, 0f);
         }
     }
 }

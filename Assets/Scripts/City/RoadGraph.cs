@@ -88,6 +88,8 @@ namespace GTZ
             b.Edges.Add(edge);
         }
 
+        static Vector2Int EndKey(Vector2 p) { return new Vector2Int(Mathf.RoundToInt(p.x * 2f), Mathf.RoundToInt(p.y * 2f)); }
+
         static bool Intersect(Vector2 p, Vector2 p2, Vector2 q, Vector2 q2, out float t, out float u)
         {
             Vector2 r = p2 - p, s = q2 - q;
@@ -109,12 +111,25 @@ namespace GTZ
             var cuts = new List<float>[n];
             for (int i = 0; i < n; i++) cuts[i] = new List<float> { 0f, 1f };
 
+            // Концы, общие для нескольких отрезков (вершины полилиний OSM), — не тупики: их не притягиваем.
+            var endCount = new Dictionary<Vector2Int, int>();
+            for (int i = 0; i < n; i++)
+            {
+                for (int end = 0; end < 2; end++)
+                {
+                    var k = EndKey(end == 0 ? segs[i].A : segs[i].B);
+                    int c; endCount.TryGetValue(k, out c); endCount[k] = c + 1;
+                }
+            }
+
             // 1) Т-примыкания: конец одной улицы рядом с серединой другой — притягиваем к оси.
             for (int j = 0; j < n; j++)
             {
                 for (int end = 0; end < 2; end++)
                 {
                     Vector2 e = end == 0 ? segs[j].A : segs[j].B;
+                    int shared; endCount.TryGetValue(EndKey(e), out shared);
+                    if (shared > 1) continue;
                     for (int i = 0; i < n; i++)
                     {
                         if (i == j) continue;

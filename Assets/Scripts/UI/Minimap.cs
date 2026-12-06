@@ -2,12 +2,12 @@ using UnityEngine;
 
 namespace GTZ
 {
-    /// <summary>Миникарта (ортокамера сверху, поворачивается вместе с камерой) и снимок всей карты для экрана «M».</summary>
+    /// <summary>Миникарта (ортокамера сверху, поворачивается вместе с камерой) и нарисованная карта города для экрана «M».</summary>
     public class Minimap : MonoBehaviour
     {
         public Camera MiniCam { get; private set; }
         public RenderTexture MiniRT { get; private set; }
-        public RenderTexture FullMapRT { get; private set; }
+        public Texture2D FullMap { get; private set; }
         public float FullMapHalf { get; private set; }
 
         public void Init(CityGenerator city)
@@ -24,37 +24,14 @@ namespace GTZ
             MiniCam.cullingMask = Compat.WorldMask;
             MiniCam.nearClipPlane = 1f;
             MiniCam.farClipPlane = 800f;
+            MiniCam.allowHDR = false;
+            MiniCam.allowMSAA = false;
             MiniCam.depth = -10;
             go.AddComponent<NoFogCamera>();
             MiniCam.enabled = false;
 
-            RenderFullMap();
-        }
-
-        void RenderFullMap()
-        {
-            FullMapHalf = 1000f;
-            FullMapRT = new RenderTexture(2048, 2048, 24);
-            FullMapRT.name = "FullMapRT";
-            var go = new GameObject("FullMapCamera");
-            var cam = go.AddComponent<Camera>();
-            cam.orthographic = true;
-            cam.orthographicSize = FullMapHalf;
-            cam.aspect = 1f;
-            cam.targetTexture = FullMapRT;
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.3f, 0.4f, 0.28f);
-            cam.cullingMask = Compat.WorldMask;
-            cam.nearClipPlane = 1f;
-            cam.farClipPlane = 1200f;
-            go.transform.position = new Vector3(0, 600f, 0);
-            go.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            go.AddComponent<NoFogCamera>();
-            float oldShadow = QualitySettings.shadowDistance;
-            QualitySettings.shadowDistance = 0f;
-            cam.Render();
-            QualitySettings.shadowDistance = oldShadow;
-            Destroy(go);
+            FullMapHalf = CityGenerator.WorldHalf;
+            FullMap = MapPainter.Paint(city, 2048, FullMapHalf);
         }
 
         void LateUpdate()

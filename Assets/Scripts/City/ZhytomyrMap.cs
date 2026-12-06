@@ -45,9 +45,49 @@ namespace GTZ
         public float x, z;
     }
 
+    /// <summary>Полигон из OpenStreetMap (вода, парк, лес, трава), уже триангулированный импортёром.</summary>
+    [Serializable]
+    public class OsmPoly
+    {
+        public string type, name;
+        public float[] pts;
+        public int[] tris;
+        public int Count { get { return pts == null ? 0 : pts.Length / 2; } }
+        public Vector2 P(int i) { return new Vector2(pts[i * 2], pts[i * 2 + 1]); }
+    }
+
+    [Serializable]
+    public class OsmLine
+    {
+        public float width;
+        public float[] pts;
+        public int Count { get { return pts == null ? 0 : pts.Length / 2; } }
+        public Vector2 P(int i) { return new Vector2(pts[i * 2], pts[i * 2 + 1]); }
+    }
+
+    /// <summary>Реальный контур здания (против часовой), высота, тип застройки (0 старый центр, 1 панелька, 2 высотка, 3 частный дом).</summary>
+    [Serializable]
+    public class OsmBuilding
+    {
+        public float h;
+        public int kind, roof;
+        public float[] pts;
+        public int[] tris;
+        public int Count { get { return pts == null ? 0 : pts.Length / 2; } }
+        public Vector2 P(int i) { return new Vector2(pts[i * 2], pts[i * 2 + 1]); }
+    }
+
     [Serializable]
     public class MapData
     {
+        // Реальная карта из OpenStreetMap (Tools/osm_import.py). Если false — стилизованная карта.
+        public bool osm;
+        public float half = 1150f;
+        public OsmPoly[] water, areas;
+        public OsmLine[] waterLines;
+        public OsmBuilding[] buildings;
+        public string attribution;
+
         public float radius = 850, riverWidth = 55, gridSpacing = 150;
         public float[] river;
         public RoadDef[] roads;

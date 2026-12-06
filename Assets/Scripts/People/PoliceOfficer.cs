@@ -29,7 +29,10 @@ namespace GTZ
             o.Unit = unit;
             o.rig = CharacterRig.Build(go.transform, new Color(0.15f, 0.22f, 0.45f), new Color(0.1f, 0.12f, 0.2f), new Color(0.92f, 0.76f, 0.62f));
             // кепка
-            Compat.Prim(PrimitiveType.Cube, o.rig.transform, new Vector3(0, 1.93f, 0.03f), new Vector3(0.3f, 0.08f, 0.34f), Mats.Get(new Color(0.08f, 0.1f, 0.2f)));
+            // форменная кепка с козырьком
+            var capM = Mats.Get(new Color(0.08f, 0.1f, 0.2f), 0.3f);
+            Compat.Prim(PrimitiveType.Cylinder, o.rig.Head, new Vector3(0, 0.22f, 0), new Vector3(0.26f, 0.05f, 0.28f), capM);
+            Compat.Prim(PrimitiveType.Cylinder, o.rig.Head, new Vector3(0, 0.19f, 0.13f), new Vector3(0.18f, 0.01f, 0.12f), Mats.Get(new Color(0.03f, 0.03f, 0.04f), 0.6f));
             return o;
         }
 

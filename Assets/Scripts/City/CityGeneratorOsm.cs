@@ -16,7 +16,7 @@ namespace GTZ
         float gridOrigin;
         ushort[] waterDist;   // в единицах чамфера (3 = одна клетка)
         byte[] flags;         // FlagBuilding | FlagMainNear | FlagRoad
-        const byte FlagBuilding = 1, FlagMainNear = 2, FlagRoad = 4;
+        const byte FlagBuilding = 1, FlagMainNear = 2, FlagRoad = 4, FlagDry = 8;
         readonly Dictionary<Vector2Int, MeshBuilder> colChunks = new Dictionary<Vector2Int, MeshBuilder>();
 
         public bool IsOsm { get { return Map != null && Map.osm; } }
@@ -70,6 +70,9 @@ namespace GTZ
                 }
             if (Map.buildings != null)
                 foreach (var b in Map.buildings) RasterPoly(b.pts, b.tris, null, flags, FlagBuilding);
+            if (Map.areas != null)
+                foreach (var a in Map.areas)
+                    if (a.type == "pier" || a.type == "beach") RasterPoly(a.pts, a.tris, null, flags, FlagDry);
         }
 
         void StampRoadFlags()
@@ -171,7 +174,9 @@ namespace GTZ
                 foreach (var l in Map.waterLines)
                     for (int i = 0; i < l.Count - 1; i++)
                         water.StripWorldUV(l.P(i), l.P(i + 1), l.width * 0.5f, 0.024f, 12f, l.width * 0.35f);
-            water.ToGameObject("Water_Teteriv", Mats.Get(new Color(0.75f, 0.9f, 1f), 0.92f, 0f, Tex.Water), root, false);
+            var wm = Map.seaside ? Mats.Create(new Color(0.55f, 0.95f, 1f), 0.95f, 0.1f, Tex.Water) : Mats.Get(new Color(0.75f, 0.9f, 1f), 0.92f, 0f, Tex.Water);
+            var wgo = water.ToGameObject("Water", wm, root, false);
+            wgo.AddComponent<WaterScroll>();
             BuildBridgeRails();
         }
 
@@ -216,14 +221,18 @@ namespace GTZ
             var park = new MeshBuilder();
             var forest = new MeshBuilder();
             var grass = new MeshBuilder();
+            var beach = new MeshBuilder();
+            var pier = new MeshBuilder();
             int trees = 0;
             const int MaxTrees = 7000;
             if (Map.areas == null) return;
             foreach (var a in Map.areas)
             {
-                var mb = a.type == "forest" ? forest : (a.type == "park" ? park : grass);
-                PolyTop(mb, a.pts, a.tris, a.type == "grass" ? 0.006f : 0.008f, 5f);
-                float density = a.type == "forest" ? 1f / 140f : (a.type == "park" ? 1f / 380f : 1f / 2500f);
+                if (a.type == "pier") { PolyTop(pier, a.pts, a.tris, 0.045f, 4f); continue; }
+                bool isBeach = a.type == "beach";
+                var mb = isBeach ? beach : (a.type == "forest" ? forest : (a.type == "park" ? park : grass));
+                PolyTop(mb, a.pts, a.tris, isBeach ? 0.035f : (a.type == "grass" ? 0.006f : 0.008f), 5f);
+                float density = isBeach ? 1f / 260f : (a.type == "forest" ? 1f / 140f : (a.type == "park" ? 1f / 380f : 1f / 2500f));
                 for (int t = 0; t + 2 < a.tris.Length && trees < MaxTrees; t += 3)
                 {
                     Vector2 p0 = a.P(a.tris[t]), p1 = a.P(a.tris[t + 1]), p2 = a.P(a.tris[t + 2]);
@@ -235,8 +244,9 @@ namespace GTZ
                         float u = R(), v = R();
                         if (u + v > 1f) { u = 1f - u; v = 1f - v; }
                         Vector2 pt = p0 + (p1 - p0) * u + (p2 - p0) * v;
-                        if (RiverDist(pt) < 3f || HasFlag(pt, FlagBuilding) || HasFlag(pt, FlagRoad) || InBlocked(pt, 0f)) continue;
-                        AddTree(pt, a.type == "forest" ? R() < 0.55f : R() < 0.15f);
+                        if ((!isBeach && RiverDist(pt) < 3f) || HasFlag(pt, FlagBuilding) || HasFlag(pt, FlagRoad) || InBlocked(pt, 0f)) continue;
+                        if (isBeach || (Map.seaside && a.type == "park" && RiverDist(pt) < 500f && R() < 0.5f)) AddPalm(pt);
+                        else AddTree(pt, a.type == "forest" ? R() < 0.55f : R() < 0.15f);
                         trees++;
                     }
                 }
@@ -244,6 +254,8 @@ namespace GTZ
             park.ToGameObject("Parks", Mats.Get(new Color(0.8f, 1f, 0.75f), 0.05f, 0f, Tex.Grass), root, false);
             forest.ToGameObject("Forests", Mats.Get(new Color(0.6f, 0.78f, 0.58f), 0.05f, 0f, Tex.Grass), root, false);
             grass.ToGameObject("Lawns", Mats.Get(new Color(0.9f, 1f, 0.85f), 0.05f, 0f, Tex.Grass), root, false);
+            beach.ToGameObject("Beaches", Mats.Get(new Color(1f, 0.97f, 0.9f), 0.05f, 0f, Tex.Sand), root, false);
+            pier.ToGameObject("Piers", Mats.Get(new Color(0.85f, 0.85f, 0.85f), 0.1f, 0f, Tex.Sidewalk), root, false);
         }
 
         // ---------------------------------------------------------------- buildings

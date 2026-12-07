@@ -4,10 +4,12 @@
 Данные карты: (c) участники OpenStreetMap, лицензия ODbL (https://www.openstreetmap.org/copyright).
 
 Использование:
-    python Tools/osm_import.py zt.json places.json Assets/Resources/zhytomyr_map.json
+    python Tools/osm_import.py data.json places.json Assets/Resources/zhytomyr_map.json [odesa|zhytomyr]
 
-zt.json / places.json — ответы Overpass API (запросы см. в README, раздел «Карта»).
-Координаты игры: x — восток, z — север, метры от центра (50.2547, 28.6587).
+data.json / places.json — ответы Overpass API (запросы см. в README, раздел «Карта»); для Одессы
+places можно не качать отдельно — передайте тот же data.json (узлы place уже в нём).
+Координаты игры: x — восток, z — север, метры от центра города (см. CITIES).
+Море строится из линий natural=coastline: растр 2 м + заливка от восточного края.
 """
 import json
 import math
@@ -17,6 +19,13 @@ LAT0, LON0 = 50.2547, 28.6587
 HALF = 2000.0          # квадрат 4 x 4 км
 KX = 111320.0 * math.cos(math.radians(LAT0))
 KZ = 110574.0
+OLD_RADIUS = 800.0     # радиус «старого центра» (тип застройки 0)
+
+
+def set_city(lat0, lon0, half):
+    global LAT0, LON0, HALF, KX
+    LAT0, LON0, HALF = lat0, lon0, half
+    KX = 111320.0 * math.cos(math.radians(LAT0))
 
 
 def proj(lat, lon):
@@ -228,12 +237,125 @@ def stitch(ways):
     return rings
 
 
+# ------------------------------------------------------------------ sea from coastline
+
+def build_sea(coast_lines, hg, cell=2.0, extend=0.0):
+    """Растеризует береговую линию, заливает море от восточного края, режет на полосы-трапеции."""
+    n = int(math.ceil(2 * hg / cell))
+    wall = bytearray(n * n)
+
+    def cidx(x, z):
+        return int((x + hg) / cell), int((z + hg) / cell)
+
+    for line in coast_lines:
+        for i in range(len(line) - 1):
+            (x0, z0), (x1, z1) = line[i], line[i + 1]
+            steps = int(max(abs(x1 - x0), abs(z1 - z0)) / (cell * 0.5)) + 1
+            prev = None
+            for k in range(steps + 1):
+                t = k / steps
+                cx, cz = cidx(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t)
+                cells = [(cx, cz)]
+                # диагональный шаг — добавляем соседнюю клетку, иначе заливка «просочится» по углу
+                if prev and prev[0] != cx and prev[1] != cz:
+                    cells.append((cx, prev[1]))
+                prev = (cx, cz)
+                for ax, az in cells:
+                    if 0 <= ax < n and 0 <= az < n:
+                        wall[az * n + ax] = 1
+    sea = bytearray(n * n)
+    stack = [cz * n + (n - 1) for cz in range(n) if not wall[cz * n + n - 1]]
+    while stack:
+        i = stack.pop()
+        if sea[i] or wall[i]:
+            continue
+        sea[i] = 1
+        x, z = i % n, i // n
+        if x > 0: stack.append(i - 1)
+        if x < n - 1: stack.append(i + 1)
+        if z > 0: stack.append(i - n)
+        if z < n - 1: stack.append(i + n)
+    # береговые клетки тоже вода (иначе щель по линии)
+    for i in range(n * n):
+        if wall[i]:
+            x, z = i % n, i // n
+            if (x > 0 and sea[i - 1]) or (x < n - 1 and sea[i + 1]):
+                sea[i] = 2
+    frac = sum(1 for v in sea if v) / float(n * n)
+    print('sea fraction %.2f' % frac)
+    if frac > 0.8:
+        print('WARNING: море залило почти всё — береговая линия неполная')
+
+    rows = []
+    for z in range(n):
+        runs, x = [], 0
+        row = sea[z * n:(z + 1) * n]
+        while x < n:
+            if row[x]:
+                x0 = x
+                while x < n and row[x]:
+                    x += 1
+                runs.append((x0, x))
+            else:
+                x += 1
+        rows.append(runs)
+
+    def wx(c): return -hg + c * cell + (extend if c >= n else 0.0)  # у восточного края море тянем за границу
+    out = []
+    for z in range(n):
+        runs = rows[z]
+        nxt = rows[z + 1] if z + 1 < n else []
+        zc, zn = -hg + (z + 0.5) * cell, -hg + (z + 1.5) * cell
+        matched = len(runs) == len(nxt) and all(a[0] < b[1] and b[0] < a[1] for a, b in zip(runs, nxt))
+        for k, (a0, a1) in enumerate(runs):
+            if matched:
+                b0, b1 = nxt[k]
+                quad = [(wx(a0), zc), (wx(a1), zc), (wx(b1), zn), (wx(b0), zn)]
+            else:
+                quad = [(wx(a0), zc - cell * 0.5), (wx(a1), zc - cell * 0.5), (wx(a1), zc + cell * 0.5), (wx(a0), zc + cell * 0.5)]
+            out.append(quad)
+    # склеиваем подряд идущие прямоугольники/трапеции одной ширины по вертикали в длинные полосы
+    merged = []
+    for q in out:
+        if merged:
+            m = merged[-1]
+            if abs(m[3][1] - q[0][1]) < 1e-6 and abs(m[3][0] - q[0][0]) < 1e-6 and abs(m[2][0] - q[1][0]) < 1e-6 \
+                    and abs(q[0][0] - q[3][0]) < 1e-6 and abs(q[1][0] - q[2][0]) < 1e-6 \
+                    and abs(m[0][0] - m[3][0]) < 1e-6 and abs(m[1][0] - m[2][0]) < 1e-6:
+                merged[-1] = [m[0], m[1], q[2], q[3]]
+                continue
+        merged.append(q)
+    res = []
+    for q in merged:
+        res.append({'type': 'sea', 'pts': flat(q), 'tris': [0, 1, 2, 0, 2, 3]})
+    return res
+
+
 # ------------------------------------------------------------------ main
 
 ROAD_KIND = {
     'motorway': ('main', 18), 'trunk': ('main', 17), 'primary': ('main', 16), 'secondary': ('main', 14),
     'tertiary': ('street', 12), 'unclassified': ('street', 9), 'residential': ('street', 9),
     'living_street': ('street', 7), 'pedestrian': ('pedestrian', 7),
+}
+
+ODESA_LANDMARKS = [
+    ('Міський сад', 'plaza', 46.48453, 30.73972, 60, 60),
+    ('Спасо-Преображенський собор', 'cathedral', 46.48376, 30.73318, 34, 34),
+    ('Оперний театр', 'theatre', 46.48544, 30.74125, 40, 34),
+    ('Потьомкінські сходи', 'stairs', 46.48870, 30.74200, 30, 70),
+    ('Привоз', 'market', 46.46800, 30.73250, 60, 40),
+    ('Одеса-Головна', 'station', 46.46672, 30.74060, 120, 44),
+    ('Стадіон «Динамо»', 'stadium', 46.46223, 30.75697, 100, 80),
+    ('Приморське відділення поліції', 'police', 46.48291, 30.73704, 30, 22),
+    ('Лікарня', 'hospital', 46.47142, 30.73845, 40, 22),
+    ('ЦУМ', 'mall', 46.47070, 30.74038, 56, 40),
+]
+
+CITIES = {
+    # центр, половина стороны квадрата, радиус старого центра
+    'zhytomyr': (50.2547, 28.6587, 2000.0, 800.0),
+    'odesa': (46.4680, 30.7480, 2800.0, 1900.0),
 }
 
 LANDMARKS = [
@@ -251,12 +373,18 @@ LANDMARKS = [
 ]
 
 
-def main(src, places_src, dst):
+def main(src, places_src, dst, city='zhytomyr'):
+    global OLD_RADIUS
+    lat0, lon0, half, oldr = CITIES[city]
+    set_city(lat0, lon0, half)
+    OLD_RADIUS = oldr
+    landmarks = ODESA_LANDMARKS if city == 'odesa' else LANDMARKS
     d = json.load(open(src, encoding='utf-8'))
     places = json.load(open(places_src, encoding='utf-8'))
     H = HALF
 
     roads, water, areas, wlines, buildings = [], [], [], [], []
+    coast = []
     plaza_pts = []
 
     def geom(e):
@@ -268,7 +396,7 @@ def main(src, places_src, dst):
         if t.get('name') == 'Соборний майдан' and 'geometry' in e:
             plaza_pts += geom(e)
     lms = []
-    for name, typ, lat, lon, w, dd in LANDMARKS:
+    for name, typ, lat, lon, w, dd in landmarks:
         if lat is None:
             if not plaza_pts:
                 continue
@@ -338,21 +466,45 @@ def main(src, places_src, dst):
                 elif a < 450:
                     levels = 2 + hsh % 3
                 else:
-                    levels = 3 + hsh % 3 if dist < 900 else 5
+                    levels = 3 + hsh % 3 if dist < OLD_RADIUS + 100 else 5
             if hgt <= 0:
-                hgt = levels * (3.4 if dist < 800 and levels <= 5 else 3.0)
+                hgt = levels * (3.4 if dist < OLD_RADIUS and levels <= 5 else 3.0)
             if b in ('garage', 'garages', 'shed', 'kiosk'):
                 hgt = min(hgt, 3.0)
             if levels >= 10 or hgt >= 30:
                 kind = 2
             elif hgt <= 7.5 and a < 260:
                 kind = 3
-            elif dist < 800 and hgt <= 18:
+            elif dist < OLD_RADIUS and hgt <= 18:
                 kind = 0
             else:
                 kind = 1
             roof = 1 if kind == 3 and len(pts) <= 8 and b not in ('garage', 'garages', 'shed', 'kiosk') else 0
             buildings.append({'h': r1(hgt), 'kind': kind, 'roof': roof, 'pts': flat(pts), 'tris': triangulate(pts)})
+        elif typ == 'way' and t.get('natural') == 'coastline':
+            coast.append(geom(e))
+        elif typ == 'way' and t.get('man_made') in ('pier', 'breakwater'):
+            g = geom(e)
+            closed = len(g) > 3 and math.hypot(g[0][0] - g[-1][0], g[0][1] - g[-1][1]) < 0.5
+            if closed:
+                pts = prep_poly(g, 0.4)
+                if pts:
+                    pts = clip_poly(pts, H + 60)
+                    pts = prep_poly(pts, 0.3) if pts else None
+                if pts and area2(pts) / 2 > 20:
+                    areas.append({'type': 'pier', 'name': t.get('name', ''), 'pts': flat(pts), 'tris': triangulate(pts)})
+            else:
+                w = 6 if t['man_made'] == 'pier' else 8
+                for run in clip_line(rdp(g, 0.8), H + 60):
+                    roads.append({'name': t.get('name', 'Причал' if t['man_made'] == 'pier' else 'Хвилеріз'),
+                                  'kind': 'pedestrian', 'width': w, 'pts': flat(run)})
+        elif typ == 'way' and t.get('natural') in ('beach', 'sand'):
+            pts = prep_poly(geom(e), 0.8)
+            if pts:
+                pts = clip_poly(pts, H + 60)
+                pts = prep_poly(pts, 0.4) if pts else None
+            if pts and area2(pts) / 2 > 40:
+                areas.append({'type': 'beach', 'name': t.get('name', ''), 'pts': flat(pts), 'tris': triangulate(pts)})
         elif t.get('natural') == 'water' or (typ == 'relation' and t.get('natural') == 'water'):
             rings = []
             if typ == 'way':
@@ -397,10 +549,15 @@ def main(src, places_src, dst):
                 continue
             areas.append({'type': at, 'name': t.get('name', ''), 'pts': flat(pts), 'tris': triangulate(pts)})
 
+    if coast:
+        sea = build_sea(coast, H - 2, extend=90)
+        water += sea
+        print('sea pieces', len(sea))
+
     districts = []
     for e in places['elements']:
         t = e.get('tags', {})
-        if 'place' not in t or not t.get('name'):
+        if 'place' not in t or not t.get('name') or e.get('type') != 'node':
             continue
         x, z = proj(e['lat'], e['lon'])
         if abs(x) < H + 300 and abs(z) < H + 300:
@@ -437,6 +594,9 @@ def main(src, places_src, dst):
         'waterLines': wlines,
         'areas': areas,
         'buildings': buildings,
+        'city': {'odesa': 'Одеса', 'zhytomyr': 'Житомир'}.get(city, city),
+        'plate': {'odesa': 'BH', 'zhytomyr': 'AM'}.get(city, 'AA'),
+        'seaside': city == 'odesa',
         'attribution': '(c) OpenStreetMap contributors, ODbL',
     }
     with open(dst, 'w', encoding='utf-8') as f:
@@ -446,4 +606,4 @@ def main(src, places_src, dst):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2], sys.argv[3])
+    main(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else 'zhytomyr')

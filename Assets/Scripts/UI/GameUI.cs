@@ -12,13 +12,23 @@ namespace GTZ
         public static GameUI I;
         const float RefH = 1080f;
 
-        // Палитра: тёплый янтарь заката над Тетеревом + холодный голубой акцент, тёмное «стекло» панелей.
+        // Палитра: тёплый янтарь заката над морем + холодный голубой акцент, тёмное «стекло» панелей.
         static readonly Color Pink = new Color(1f, 0.62f, 0.22f);   // основной акцент (янтарь)
         static readonly Color Teal = new Color(0.4f, 0.86f, 1f);    // второй акцент (голубой)
         static readonly Color Dim = new Color(1f, 1f, 1f, 0.6f);
         static readonly Color Panel = new Color(0.03f, 0.035f, 0.05f, 0.78f);
         static readonly Color PanelLight = new Color(1f, 1f, 1f, 0.07f);
-        public const string Version = "v0.5";
+        public const string Version = "v0.6";
+        public const string GameTitle = "ХВИЛЯ";
+        static string CityName
+        {
+            get
+            {
+                var c = CityGenerator.I;
+                return c != null && c.Map != null && !string.IsNullOrEmpty(c.Map.city) ? c.Map.city : "Одеса";
+            }
+        }
+        static string Subtitle { get { return CityName.ToUpper() + "  ·  МІСТО БІЛЯ МОРЯ"; } }
 
         public bool MapOpen;
 
@@ -45,9 +55,11 @@ namespace GTZ
         static readonly string[] Tips = {
             "Порада: ручне гальмо (Пробіл) допомагає входити в круті повороти.",
             "Порада: якщо поліція тебе не бачить — зірки блимають. Сховайся і перечекай.",
-            "Порада: натисни M, щоб відкрити карту Житомира.",
-            "Порада: Михайлівська — пішохідна вулиця. Але хто ж тебе зупинить?",
-            "Факт: Сергій Корольов, конструктор ракет, народився в Житомирі.",
+            "Порада: натисни M, щоб відкрити карту міста, і клацни — з'явиться GPS-маршрут.",
+            "Порада: Дерибасівська — пішохідна. Але хто ж тебе зупинить?",
+            "Факт: Потьомкінські сходи здаються довшими знизу, ніж зверху, — оптична ілюзія.",
+            "Порада: Ланжерон, Отрада, Аркадія — пляжі вздовж берега. Пальми додаються.",
+            "Порада: море глибоке — тримайся набережних і пірсів.",
             "Порада: поліцейське авто біля відділку можна викрасти. Але чи варто?",
             "Порада: F біля авто з водієм — викинути водія. Свідки можуть викликати поліцію.",
             "Порада: на червоне водії стоять. А ти?",
@@ -328,9 +340,9 @@ namespace GTZ
             Box(new Rect(0, 0, VW, RefH), new Color(0.03f, 0.03f, 0.05f));
             Img(new Rect(0, RefH * 0.45f, VW, RefH * 0.55f), Tex.VGradient, new Color(1f, 1f, 1f, 0.35f));
             float x = 120;
-            Text(new Rect(x, RefH - 420, 1400, 170), "ЖИТОМИР", sTitle, Color.white, 0f);
+            Text(new Rect(x, RefH - 420, 1400, 170), GameTitle, sTitle, Color.white, 0f);
             Box(new Rect(x + 6, RefH - 250, 90, 6), Pink);
-            Text(new Rect(x + 112, RefH - 262, 900, 34), "ВУЛИЦІ ПОЛІССЯ", sSub, Pink, 0f);
+            Text(new Rect(x + 112, RefH - 262, 900, 34), Subtitle, sSub, Pink, 0f);
             var city = CityGenerator.I;
             float p = city != null ? city.Progress : 0f;
             Box(new Rect(x, RefH - 150, VW - 2 * x, 4), new Color(1, 1, 1, 0.12f));
@@ -369,9 +381,9 @@ namespace GTZ
             float x = 120;
             if (mainMenu)
             {
-                Text(new Rect(x, 110, 1400, 170), "ЖИТОМИР", sTitle, Color.white, 0f);
+                Text(new Rect(x, 110, 1400, 170), GameTitle, sTitle, Color.white, 0f);
                 Box(new Rect(x + 6, 286, 90, 6), Pink);
-                Text(new Rect(x + 112, 274, 900, 34), "GTZ  ·  ВУЛИЦІ ПОЛІССЯ", sSub, Pink, 0f);
+                Text(new Rect(x + 112, 274, 900, 34), Subtitle, sSub, Pink, 0f);
             }
             else
             {
@@ -425,7 +437,7 @@ namespace GTZ
             else { hx = KeyHint(hx, "↑↓", "Вибір"); hx = KeyHint(hx, "Enter", "Підтвердити"); if (!mainMenu) KeyHint(hx, "Esc", "Продовжити"); }
             if (mainMenu)
             {
-                Text(new Rect(VW - 940, RefH - 50, 900, 36), "GTZ " + Version + "  ·  Житомир  ·  Дані карти © OpenStreetMap contributors", RightAligned(sSmall), Dim, 0f);
+                Text(new Rect(VW - 940, RefH - 50, 900, 36), GameTitle + " " + Version + "  ·  " + CityName + "  ·  Дані карти © OpenStreetMap contributors", RightAligned(sSmall), Dim, 0f);
                 // Карточка «новини міста»
                 Rect nc = new Rect(VW - 560, RefH - 330, 480, 230);
                 Box(nc, Panel);
@@ -546,7 +558,7 @@ namespace GTZ
                 string act = (p.NearbyVehicle.Driver == DriverType.AI ? "Викинути водія  ·  " : "Сісти  ·  ") + p.NearbyVehicle.ModelName;
                 Prompt(new Vector2(VW * 0.5f, RefH - 170), "F", act);
             }
-            if (p.InWater && vc == null) Text(new Rect(VW * 0.5f - 400, RefH - 240, 800, 40), "Ви у Тетереві — пливіть до берега", sCenter, new Color(0.6f, 0.85f, 1f), 2f);
+            if (p.InWater && vc == null) Text(new Rect(VW * 0.5f - 400, RefH - 240, 800, 40), "Ви у воді — пливіть до берега", sCenter, new Color(0.6f, 0.85f, 1f), 2f);
 
             // Затримання
             if (ws != null && ws.BustProgress > 0.01f)

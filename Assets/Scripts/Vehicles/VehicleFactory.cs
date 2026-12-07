@@ -90,9 +90,11 @@ namespace GTZ
                 // зеркала
                 Compat.Prim(PrimitiveType.Cube, t, new Vector3(s * (w * 0.5f + 0.08f), bodyY + set.StripeY + 0.3f, len * 0.18f), new Vector3(0.14f, 0.1f, 0.06f), paintMat);
             }
-            // номерные знаки (код Житомирщины — AM)
+            // номерные знаки (код региона из карты: Одещина — BH)
             var plateMat = Mats.Get(new Color(0.95f, 0.95f, 0.93f), 0.4f);
-            string plate = "AM " + rng.Next(1000, 9999) + " " + (char)('A' + rng.Next(26)) + (char)('A' + rng.Next(26));
+            var cg = CityGenerator.I;
+            string region = cg != null && cg.Map != null && !string.IsNullOrEmpty(cg.Map.plate) ? cg.Map.plate : "AM";
+            string plate = region + " " + rng.Next(1000, 9999) + " " + (char)('A' + rng.Next(26)) + (char)('A' + rng.Next(26));
             float plateY = Mathf.Min(headY, tailY) - 0.14f;
             Compat.Prim(PrimitiveType.Cube, t, new Vector3(0, plateY, len * 0.5f + 0.03f), new Vector3(0.52f, 0.12f, 0.02f), plateMat);
             Compat.Label(t, plate, new Vector3(0, plateY, len * 0.5f + 0.045f), 0.08f, new Color(0.05f, 0.05f, 0.08f), false)

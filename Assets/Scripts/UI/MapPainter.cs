@@ -22,6 +22,8 @@ namespace GTZ
         static readonly Color32 Block = new Color32(62, 66, 74, 255);
         static readonly Color32 Street = new Color32(122, 128, 138, 255);
         static readonly Color32 Main = new Color32(236, 228, 210, 255);
+        static readonly Color32 Sand = new Color32(150, 132, 96, 255);
+        static readonly Color32 Pier = new Color32(88, 92, 100, 255);
         static readonly Color32 Casing = new Color32(14, 16, 18, 255);
         static readonly Color32 Walk = new Color32(104, 96, 84, 255);
 
@@ -35,7 +37,7 @@ namespace GTZ
 
             if (map.areas != null)
                 foreach (var a in map.areas)
-                    Poly(a.pts, a.tris, a.type == "forest" ? Forest : (a.type == "park" ? Park : Lawn));
+                    if (a.type != "beach" && a.type != "pier") Poly(a.pts, a.tris, a.type == "forest" ? Forest : (a.type == "park" ? Park : Lawn));
             if (map.parks != null)
                 foreach (var p in map.parks)
                 {
@@ -50,6 +52,10 @@ namespace GTZ
             if (map.river != null && map.river.Length >= 4)
                 for (int i = 0; i + 3 < map.river.Length; i += 2)
                     Seg(new Vector2(map.river[i], map.river[i + 1]), new Vector2(map.river[i + 2], map.river[i + 3]), map.riverWidth * 0.5f, Water);
+            // пляжи и пирсы поверх воды
+            if (map.areas != null)
+                foreach (var a in map.areas)
+                    if (a.type == "beach" || a.type == "pier") Poly(a.pts, a.tris, a.type == "beach" ? Sand : Pier);
             if (map.buildings != null)
                 foreach (var b in map.buildings) Poly(b.pts, b.tris, b.kind == 3 ? House : Block);
 

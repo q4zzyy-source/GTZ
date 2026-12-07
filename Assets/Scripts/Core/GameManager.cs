@@ -96,21 +96,22 @@ namespace GTZ
             var sunGo = new GameObject("Sun");
             sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.83f, 0.66f);
-            sun.intensity = 1.2f;
+            // тёплое «курортное» солнце низко над морем
+            sun.color = new Color(1f, 0.86f, 0.7f);
+            sun.intensity = 1.32f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.75f;
-            sunGo.transform.rotation = Quaternion.Euler(26f, -35f, 0f);
+            sunGo.transform.rotation = Quaternion.Euler(30f, -60f, 0f);
             RenderSettings.sun = sun;
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.58f, 0.55f, 0.7f);
-            RenderSettings.ambientEquatorColor = new Color(0.62f, 0.52f, 0.48f);
+            RenderSettings.ambientSkyColor = new Color(0.6f, 0.6f, 0.78f);
+            RenderSettings.ambientEquatorColor = new Color(0.7f, 0.56f, 0.55f);
             RenderSettings.ambientGroundColor = new Color(0.25f, 0.22f, 0.2f);
 
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.86f, 0.7f, 0.66f);
+            RenderSettings.fogColor = new Color(0.93f, 0.72f, 0.72f);
             RenderSettings.fogStartDistance = 180f;
             RenderSettings.fogEndDistance = 900f;
 
@@ -123,7 +124,7 @@ namespace GTZ
             }
             if (sky != null)
             {
-                if (sky.HasProperty("_SkyTint")) sky.SetColor("_SkyTint", new Color(0.62f, 0.45f, 0.6f));
+                if (sky.HasProperty("_SkyTint")) sky.SetColor("_SkyTint", new Color(0.66f, 0.45f, 0.66f));
                 if (sky.HasProperty("_GroundColor")) sky.SetColor("_GroundColor", new Color(0.55f, 0.45f, 0.45f));
                 if (sky.HasProperty("_AtmosphereThickness")) sky.SetFloat("_AtmosphereThickness", 1.35f);
                 if (sky.HasProperty("_Exposure")) sky.SetFloat("_Exposure", 1.25f);
@@ -184,7 +185,7 @@ namespace GTZ
             Player.Teleport(City.SpawnPoint, 215f);
             PlayTimeSeconds = 0f;
             BeginPlay();
-            ui.Notify("Ласкаво просимо до Житомира! Знайди авто поруч і натисни F.");
+            ui.Notify("Ласкаво просимо до міста " + (City != null && City.Map != null ? City.Map.city : "") + "! Знайди авто поруч і натисни F.");
             ui.ShowHelp(14f);
         }
 

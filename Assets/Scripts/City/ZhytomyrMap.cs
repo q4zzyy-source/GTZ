@@ -82,6 +82,9 @@ namespace GTZ
     {
         // Реальная карта из OpenStreetMap (Tools/osm_import.py). Если false — стилизованная карта.
         public bool osm;
+        public string city = "Житомир";   // название города (для интерфейса и табличек)
+        public string plate = "AM";       // код региона на номерах
+        public bool seaside;              // город у моря: пальмы, пляжи
         public float half = 1150f;
         public OsmPoly[] water, areas;
         public OsmLine[] waterLines;
@@ -99,10 +102,11 @@ namespace GTZ
 
         public static MapData Load()
         {
-            var ta = Resources.Load<TextAsset>("zhytomyr_map");
+            var ta = Resources.Load<TextAsset>("city_map");
+            if (ta == null) ta = Resources.Load<TextAsset>("zhytomyr_map");
             if (ta == null)
             {
-                Debug.LogError("[GTZ] Не найден Resources/zhytomyr_map.json");
+                Debug.LogError("[GTZ] Не найден Resources/city_map.json");
                 return new MapData { river = new float[0], roads = new RoadDef[0], secondaryNames = new[] { "вулиця" },
                     landmarks = new LandmarkDef[0], parks = new ParkDef[0], districts = new DistrictDef[0] };
             }

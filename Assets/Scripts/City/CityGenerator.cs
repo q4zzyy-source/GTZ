@@ -76,7 +76,7 @@ namespace GTZ
                 InitGrid();
                 Step("Земля", 0.04f); BuildGround(); yield return null;
                 Step("Вулиці", 0.08f); BuildRoadData(); StampRoadFlags(); BuildRoads(); yield return null;
-                Step("Річка Тетерів", 0.16f); BuildWaterOsm(); yield return null;
+                Step(Map.seaside ? "Море" : "Річка", 0.16f); BuildWaterOsm(); yield return null;
                 Step("Парки і ліси", 0.22f); BuildAreasOsm(); yield return null;
                 Step("Пам'ятні місця", 0.34f); BuildLandmarks(); yield return null;
                 Step("Будинки", 0.4f); yield return StartCoroutine(BuildBuildingsOsm());
@@ -105,6 +105,13 @@ namespace GTZ
 
         void CreateMaterials()
         {
+            if (Map != null && Map.seaside)
+                // приморская пастель: крем, охра, розовый, мятный, голубой, персик
+                oldMats = MakeWallMats(new[] {
+                    new Color(0.98f, 0.9f, 0.76f), new Color(0.95f, 0.78f, 0.52f), new Color(0.97f, 0.74f, 0.74f),
+                    new Color(0.72f, 0.92f, 0.82f), new Color(0.72f, 0.85f, 0.96f), new Color(0.99f, 0.8f, 0.64f),
+                    new Color(0.99f, 0.96f, 0.9f) });
+            else
             oldMats = MakeWallMats(new[] {
                 new Color(0.96f, 0.86f, 0.7f), new Color(0.92f, 0.76f, 0.66f), new Color(0.82f, 0.87f, 0.76f),
                 new Color(0.97f, 0.93f, 0.85f), new Color(0.88f, 0.72f, 0.58f), new Color(0.78f, 0.82f, 0.9f) });
@@ -220,7 +227,7 @@ namespace GTZ
             if (waterDist != null)
             {
                 Vector2 q = pos.XZ();
-                return WaterDistAt(q) < 0.5f && !HasFlag(q, FlagRoad); // дорога над водой — мост
+                return WaterDistAt(q) < 0.5f && !HasFlag(q, FlagRoad) && !HasFlag(q, FlagDry); // мост, пирс, пляж
             }
             if (river == null) return false;
             Vector2 p = pos.XZ();
@@ -494,6 +501,7 @@ namespace GTZ
                     case "mall": h = Mall(t); break;
                     case "tower": h = Tower(t); break;
                     case "hill": h = Hill(t); break;
+                    case "stairs": h = Stairs(t); break;
                 }
                 Compat.Label(t, l.name, new Vector3(0, h + 5f, 0), 3f, new Color(1f, 0.92f, 0.75f), true);
             }
@@ -629,7 +637,7 @@ namespace GTZ
             P(PrimitiveType.Cube, t, 0, 5, -12, 120, 0.4f, 6, Mats.Get(new Color(0.35f, 0.4f, 0.45f)), false);
             for (int r = 0; r < 2; r++)
                 P(PrimitiveType.Cube, t, 0, 0.08f, -19 - r * 1.5f, 140, 0.16f, 0.2f, Mats.Get(new Color(0.3f, 0.28f, 0.26f), 0.6f, 0.8f), false);
-            var lab = Compat.Label(t, "ЖИТОМИР", new Vector3(0, 11.5f, 16.3f), 2f, new Color(0.2f, 0.25f, 0.4f), false);
+            var lab = Compat.Label(t, Map.city.ToUpper(), new Vector3(0, 11.5f, 16.3f), 2f, new Color(0.2f, 0.25f, 0.4f), false);
             lab.transform.localRotation = Quaternion.Euler(0, 180, 0);
             return 26f;
         }
@@ -808,7 +816,7 @@ namespace GTZ
                         if (InBlocked(p, 0f)) continue;
                         if (NearestEdge(p) < 1.5f) continue;
                         if (Occupied(p)) continue;
-                        AddTree(p, false);
+                        if (Map.seaside && RiverDist(p) < 650f) AddPalm(p); else AddTree(p, false);
                     }
                 }
             }

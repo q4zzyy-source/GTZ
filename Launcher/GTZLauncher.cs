@@ -1,4 +1,4 @@
-﻿// GTZ Launcher — лаунчер игры «Житомир».
+﻿// Лаунчер игры «ХВИЛЯ» (бывш. GTZ).
 // Собирается штатным компилятором .NET Framework (см. build_launcher.bat), никаких зависимостей.
 // Умеет: найти Unity, собрать игру (batchmode), запустить её с настройками экрана, открыть проект в Unity.
 // Синтаксис C# 5 — чтобы компилировался встроенным в Windows csc.exe.
@@ -69,11 +69,11 @@ namespace GTZLauncher
         static readonly int[,] ResValues = { { 0, 0 }, { 1280, 720 }, { 1600, 900 }, { 1920, 1080 }, { 2560, 1440 } };
 
         static readonly string[] News = {
+            "v0.6: гра тепер зветься ХВИЛЯ!",
+            "v0.6: нове місто — Одеса біля моря (OSM)",
+            "v0.6: пляжі, пірси, пальми, хвилі",
+            "v0.6: Потьомкінські сходи, пастельні фасади",
             "v0.5: нова повноекранна карта (M)",
-            "Мітка кліком і GPS-маршрут дорогами",
-            "Маршрут і відстань на мінікарті",
-            "Легенда, іконки місць, назви вулиць",
-            "Перетягування й масштаб до курсора",
             "v0.4: справжній Житомир з OpenStreetMap",
             "v0.3: нова графіка, пост-обробка, інтерфейс",
             "Лаунчер сам оновлює гру — Unity не потрібен",
@@ -84,7 +84,7 @@ namespace GTZLauncher
         public LauncherForm()
         {
             using (var g = CreateGraphics()) scale = g.DpiX / 96f;
-            Text = "GTZ — Житомир";
+            Text = "ХВИЛЯ — Одеса";
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(S(1000), S(600));
@@ -255,11 +255,11 @@ namespace GTZLauncher
                 g.FillRectangle(shade, 0, 0, 699, 600);
 
             using (var f1 = new Font("Segoe UI", 13, FontStyle.Bold))
-                g.DrawString("GTZ  ·  " + Version.ToUpper(), f1, new SolidBrush(Pink), 64, 60);
+                g.DrawString("ОДЕСА  ·  " + Version.ToUpper(), f1, new SolidBrush(Pink), 64, 60);
             using (var f2 = new Font("Segoe UI Black", 64, FontStyle.Italic))
             {
-                g.DrawString("ЖИТОМИР", f2, new SolidBrush(Color.FromArgb(200, Pink)), 60, 96);
-                g.DrawString("ЖИТОМИР", f2, Brushes.White, 54, 90);
+                g.DrawString("ХВИЛЯ", f2, new SolidBrush(Color.FromArgb(200, Pink)), 60, 96);
+                g.DrawString("ХВИЛЯ", f2, Brushes.White, 54, 90);
             }
             using (var f3 = new Font("Segoe UI", 14, FontStyle.Bold))
                 g.DrawString("В У Л И Ц І   П О Л І С С Я", f3, new SolidBrush(Teal), 64, 210);
@@ -611,7 +611,7 @@ namespace GTZLauncher
             {
                 SetStatus("Помилка завантаження: " + error);
                 MessageBox.Show(this, "Не вдалося завантажити гру:\n" + error + "\n\nПеревірте інтернет і спробуйте ще раз." +
-                    "\nЯкщо гра запущена — закрийте її перед оновленням.", "GTZ", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    "\nЯкщо гра запущена — закрийте її перед оновленням.", "ХВИЛЯ", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -630,7 +630,7 @@ namespace GTZLauncher
                 bool needUpdate = latestZipUrl != null && (installed == null || InstalledVersion != latestTag);
                 if (needUpdate) { DownloadGame(); return; }
                 if (gameExe != null) { LaunchGame(); return; }
-                MessageBox.Show(this, "На GitHub ще немає збірки гри. Спробуйте пізніше.", "GTZ", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "На GitHub ще немає збірки гри. Спробуйте пізніше.", "ХВИЛЯ", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
@@ -639,14 +639,14 @@ namespace GTZLauncher
             {
                 var r = MessageBox.Show(this,
                     "Гру ще не зібрано.\n\nЛаунчер зараз збере її через Unity " + unityVersion + ". Перша збірка займає 5–20 хвилин.\n\nПочати?",
-                    "GTZ — збірка", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    "ХВИЛЯ — збірка", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (r == DialogResult.Yes) StartBuild(true);
                 return;
             }
             MessageBox.Show(this,
                 "Джерело завантаження гри ще не налаштоване.\n\nРозробник має один раз опублікувати збірку на GitHub (див. README → «Публікація гри»), " +
                 "після цього лаунчер сам завантажуватиме гру — Unity гравцям не потрібен.",
-                "GTZ", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                "ХВИЛЯ", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         void LaunchGame()
@@ -667,7 +667,7 @@ namespace GTZLauncher
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Не вдалося запустити гру:\n" + ex.Message, "GTZ", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, "Не вдалося запустити гру:\n" + ex.Message, "ХВИЛЯ", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -677,7 +677,7 @@ namespace GTZLauncher
             if (File.Exists(Path.Combine(root, "Temp", "UnityLockfile")) && Process.GetProcessesByName("Unity").Length > 0)
             {
                 MessageBox.Show(this, "Схоже, проєкт відкритий у редакторі Unity.\nЗакрийте Unity або зберіть гру з меню редактора: GTZ → Зібрати гру (Windows).",
-                    "GTZ — збірка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    "ХВИЛЯ — збірка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             playAfterBuild = thenPlay;
@@ -705,7 +705,7 @@ namespace GTZLauncher
             catch (Exception ex)
             {
                 buildProcess = null;
-                MessageBox.Show(this, "Не вдалося запустити Unity:\n" + ex.Message, "GTZ", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, "Не вдалося запустити Unity:\n" + ex.Message, "ХВИЛЯ", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -758,7 +758,7 @@ namespace GTZLauncher
             {
                 SetStatus("Збірка не вдалася (код " + code + "). Дивіться Build\\build.log");
                 var r = MessageBox.Show(this, "Збірка не вдалася. Відкрити лог?\n\nОстанній рядок:\n" + (LastMeaningfulLogLine() ?? "—"),
-                    "GTZ — помилка збірки", MessageBoxButtons.YesNo, MessageBoxIcon.Error);
+                    "ХВИЛЯ — помилка збірки", MessageBoxButtons.YesNo, MessageBoxIcon.Error);
                 if (r == DialogResult.Yes && File.Exists(buildLog))
                 {
                     try { Process.Start("notepad.exe", "\"" + buildLog + "\""); } catch { }
@@ -774,7 +774,7 @@ namespace GTZLauncher
                 Process.Start(unityExe, "-projectPath \"" + root.TrimEnd('\\') + "\"");
                 SetStatus("Відкриваю проєкт у Unity " + unityVersion + "…");
             }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "GTZ"); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "ХВИЛЯ"); }
         }
 
         void OpenFolder()

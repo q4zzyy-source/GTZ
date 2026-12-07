@@ -43,8 +43,8 @@ namespace GTZ.EditorTools
             string dir = Path.GetDirectoryName(outputPath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-            PlayerSettings.productName = "GTZ Zhytomyr";
-            PlayerSettings.companyName = "GTZ";
+            PlayerSettings.productName = "ХВИЛЯ";
+            PlayerSettings.companyName = "KHVYLIA";
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.resizableWindow = true;
             PlayerSettings.runInBackground = false;

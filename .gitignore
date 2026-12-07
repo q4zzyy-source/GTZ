@@ -10,3 +10,4 @@
 .vs/
 
 launcher.ini
+__pycache__/

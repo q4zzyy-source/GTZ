@@ -88,6 +88,7 @@ namespace GTZ
                 case "cathedral": return new LmStyle { Col = new Color(1f, 0.82f, 0.3f), Glyph = "Х", Label = "Храм" };
                 case "theatre": return new LmStyle { Col = new Color(0.95f, 0.45f, 0.65f), Glyph = "Т", Label = "Театр" };
                 case "station": return new LmStyle { Col = new Color(0.6f, 0.65f, 0.7f), Glyph = "В", Label = "Вокзал" };
+                case "stairs": return new LmStyle { Col = new Color(0.95f, 0.85f, 0.6f), Glyph = "Л", Label = "Сходи" };
                 case "plaza": return new LmStyle { Col = new Color(0.9f, 0.9f, 0.9f), Glyph = "•", Label = "Площа" };
                 default: return new LmStyle { Col = new Color(0.8f, 0.75f, 0.6f), Glyph = "!", Label = "Пам'ятка" };
             }
@@ -357,7 +358,7 @@ namespace GTZ
 
             // ---- шапка: название + что под курсором
             Box(new Rect(0, 0, W, 96), new Color(0, 0, 0, 0.55f));
-            Text(new Rect(60, 14, 600, 50), "ЖИТОМИР", Sized(sTitle, 46), Color.white, 0f);
+            Text(new Rect(60, 14, 600, 50), CityName.ToUpper(), Sized(sTitle, 46), Color.white, 0f);
             Box(new Rect(64, 64, 60, 4), Pink);
             Vector3 mw = MapToWorld((mouse - tpos) / size, mm);
             string under = hoverName;
